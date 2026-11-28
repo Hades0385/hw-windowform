@@ -46,11 +46,14 @@
   function buildPromptAndCrosshair() {
     var carrying = Boolean(HW06.Player.getCarryingPiece());
     var look = HW06.Player.getLookTarget();
-    var locked = HW06.Player.isPointerLocked();
+    var touchInput = HW06.Player.usesTouchControls();
+    var returnHint = touchInput ? '點按「放回原位」' : 'Q / 右鍵 放回原位';
 
     if (phase === 'menu' || phase === 'paused') {
       return {
-        promptText: '點擊開始進入森林空地（滑鼠控制視角，WASD 移動）',
+        promptText: touchInput
+          ? '用左下搖桿移動，拖曳場景轉向'
+          : '點擊開始進入森林空地（滑鼠控制視角，WASD 移動）',
         promptTone: 'neutral',
         crosshairState: 'default'
       };
@@ -79,12 +82,14 @@
     if (!carrying) {
       if (look.type === 'piece' && look.piece) {
         return {
-          promptText: '按 E 或左鍵 撿起巨型木製 X（注意負重減速！）',
+          promptText: touchInput
+            ? '點按「撿起」搬起木製 X（負重減速）'
+            : '按 E 或左鍵 撿起巨型木製 X（注意負重減速！）',
           promptTone: 'action',
           crosshairState: 'pickup'
         };
       }
-      var hint = locked ? '' : '（點擊畫面可鎖定滑鼠或拖曳轉向）';
+      var hint = touchInput || HW06.Player.isPointerLocked() ? '' : '（點擊畫面可鎖定滑鼠或拖曳轉向）';
       return {
         promptText: '走近場邊木樁，瞄準並撿起一個木製 X' + hint,
         promptTone: 'neutral',
@@ -100,20 +105,21 @@
           extra = '（將收回第 ' + (xQueue[0].cellIndex + 1) + ' 格最舊 X）';
         }
         return {
-          promptText: '按 E 或左鍵 放置於第 ' + (look.cellIndex + 1) + ' 格' + extra + '｜Q / 右鍵 放回原位',
+          promptText: (touchInput ? '點按「放置」將棋子放在第 ' : '按 E 或左鍵 放置於第 ') +
+            (look.cellIndex + 1) + ' 格' + extra + '｜' + returnHint,
           promptTone: 'action',
           crosshairState: 'place'
         };
       }
       return {
-        promptText: '第 ' + (look.cellIndex + 1) + ' 格已有棋子！請瞄準其他空格（Q / 右鍵 放回原位）',
+        promptText: '第 ' + (look.cellIndex + 1) + ' 格已有棋子！請瞄準其他空格（' + returnHint + '）',
         promptTone: 'warn',
         crosshairState: 'blocked'
       };
     }
 
     return {
-      promptText: '負重搬運中！走往中央石頭九宮格並瞄準空格放置（Q / 右鍵 放回原位）',
+      promptText: '負重搬運中！走往中央石頭九宮格並瞄準空格放置（' + returnHint + '）',
       promptTone: 'warn',
       crosshairState: 'default'
     };
@@ -152,6 +158,7 @@
       promptText: promptInfo.promptText,
       promptTone: promptInfo.promptTone,
       crosshairState: promptInfo.crosshairState,
+      touchInput: HW06.Player.usesTouchControls(),
       pointerLocked: HW06.Player.isPointerLocked(),
       muted: HW06.Audio ? HW06.Audio.isMuted() : false
     });

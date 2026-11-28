@@ -15,6 +15,7 @@
   var PLACE_REACH = 7.6;
   var MOUSE_SENSITIVITY = 0.0022;
   var DRAG_SENSITIVITY = 0.0042;
+  var STICK_DEAD_ZONE = 0.12;
   var MAX_PITCH = Math.PI * 0.44;
 
   var camera = null;
@@ -65,6 +66,21 @@
   var lastMoveY = 0;
   var dragMoved = false;
   var pointerLockBlocked = false;
+
+  var touchMedia = window.matchMedia('(pointer: coarse)');
+  var touchControls = null;
+  var touchStick = null;
+  var touchThumb = null;
+  var stickPointer = null;
+  var stickCenterX = 0;
+  var stickCenterY = 0;
+  var stickRadius = 0;
+  var touchStrafe = 0;
+  var touchForward = 0;
+  var touchJumpQueued = false;
+  var lookPointer = null;
+  var touchLookX = 0;
+  var touchLookY = 0;
 
   // Stylized low-poly 1st-person arm rig
   var armRig = null;
@@ -450,7 +466,12 @@
     return Boolean(domElement && document.pointerLockElement === domElement);
   }
 
+  function usesTouchControls() {
+    return touchMedia.matches;
+  }
+
   function requestPointerLock() {
+    if (usesTouchControls()) return false;
     if (!domElement || typeof domElement.requestPointerLock !== 'function') {
       pointerLockBlocked = true;
       return false;
@@ -482,6 +503,7 @@
     }
     isMouseDown = false;
     dragMoved = false;
+    clearTouchInputs();
   }
 
   function setEnabled(flag) {
@@ -490,6 +512,7 @@
       clearInputs();
       disableInteraction();
     }
+    syncTouchControls();
   }
 
   function disableInteraction() {
@@ -498,6 +521,7 @@
   }
 
   function resetPose() {
+    clearTouchInputs();
     yaw = 0;
     pitch = -0.09;
     prevYaw = yaw;
@@ -557,6 +581,8 @@
 
   function setCinematic(active) {
     cinematic = Boolean(active);
+    if (cinematic) clearTouchInputs();
+    syncTouchControls();
     ensureThirdPersonAvatar();
     syncRigVisibility();
     if (!cinematic) {
@@ -914,6 +940,147 @@
   var activeCanInteract = false;
   var activeBoard = null;
 
+  function canUseTouchControls() {
+    return enabled && !cinematic && usesTouchControls();
+  }
+
+  function syncTouchControls() {
+    if (touchControls) touchControls.hidden = !canUseTouchControls();
+  }
+
+  function updateStick(e) {
+    if (e.pointerId !== stickPointer) return;
+
+    var dx = e.clientX - stickCenterX;
+    var dy = e.clientY - stickCenterY;
+    var distance = Math.hypot(dx, dy);
+    var thumbScale = distance > stickRadius ? stickRadius / distance : 1;
+    var tilt = Math.min(distance / stickRadius, 1);
+    var drive = Math.max(0, (tilt - STICK_DEAD_ZONE) / (1 - STICK_DEAD_ZONE));
+
+    touchStrafe = distance > 0 ? dx / distance * drive : 0;
+    touchForward = distance > 0 ? -dy / distance * drive : 0;
+    touchThumb.style.setProperty('--stick-x', dx * thumbScale + 'px');
+    touchThumb.style.setProperty('--stick-y', dy * thumbScale + 'px');
+  }
+
+  function startStick(e) {
+    if (e.pointerType !== 'touch' || stickPointer !== null || !canUseTouchControls()) return;
+    var bounds = touchStick.getBoundingClientRect();
+    stickCenterX = bounds.left + bounds.width / 2;
+    stickCenterY = bounds.top + bounds.height / 2;
+    stickRadius = Math.min(bounds.width, bounds.height) * 0.25;
+    if (stickRadius === 0) return;
+
+    e.preventDefault();
+    stickPointer = e.pointerId;
+    touchStick.setPointerCapture(stickPointer);
+    updateStick(e);
+  }
+
+  function endStick(e) {
+    if (stickPointer === null || (e && e.pointerId !== stickPointer)) return;
+    var pointer = stickPointer;
+    stickPointer = null;
+    touchStrafe = 0;
+    touchForward = 0;
+    touchThumb.style.removeProperty('--stick-x');
+    touchThumb.style.removeProperty('--stick-y');
+    if (touchStick.hasPointerCapture(pointer)) touchStick.releasePointerCapture(pointer);
+  }
+
+  function applyLookDelta(dx, dy, sensitivity) {
+    yaw -= dx * sensitivity;
+    pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - dy * sensitivity));
+  }
+
+  function startTouchLook(e) {
+    if (e.pointerType !== 'touch' || !canUseTouchControls()) return;
+    e.preventDefault();
+    if (lookPointer !== null) return;
+
+    lookPointer = e.pointerId;
+    touchLookX = e.clientX;
+    touchLookY = e.clientY;
+    domElement.setPointerCapture(lookPointer);
+  }
+
+  function moveTouchLook(e) {
+    if (e.pointerId !== lookPointer) return;
+    applyLookDelta(e.clientX - touchLookX, e.clientY - touchLookY, DRAG_SENSITIVITY);
+    touchLookX = e.clientX;
+    touchLookY = e.clientY;
+  }
+
+  function endTouchLook(e) {
+    if (lookPointer === null || (e && e.pointerId !== lookPointer)) return;
+    var pointer = lookPointer;
+    lookPointer = null;
+    if (domElement.hasPointerCapture(pointer)) domElement.releasePointerCapture(pointer);
+  }
+
+  function clearTouchInputs() {
+    endStick();
+    endTouchLook();
+    touchJumpQueued = false;
+  }
+
+  function bindTouchAction(id, action) {
+    var button = document.getElementById(id);
+    button.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || !canUseTouchControls()) return;
+      e.preventDefault();
+      action();
+    });
+    button.addEventListener('click', function (e) {
+      // Preserve keyboard and assistive activation.
+      if (e.detail === 0 && !e.pointerType && canUseTouchControls()) action();
+    });
+  }
+
+  function bindTouchControls() {
+    touchControls = document.getElementById('touch-controls');
+    if (!touchControls || !domElement) return;
+    touchStick = document.getElementById('touch-stick');
+    touchThumb = document.getElementById('touch-stick-thumb');
+    var gameShell = touchControls.closest('#game-shell');
+
+    function onTouchMediaChange() {
+      clearTouchInputs();
+      gameShell.classList.toggle('touch-input', usesTouchControls());
+      syncTouchControls();
+    }
+
+    touchMedia.addEventListener('change', onTouchMediaChange);
+    onTouchMediaChange();
+
+    touchStick.addEventListener('pointerdown', startStick);
+    touchStick.addEventListener('pointermove', updateStick);
+    domElement.addEventListener('pointerdown', startTouchLook);
+    domElement.addEventListener('pointermove', moveTouchLook);
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) {
+      touchStick.addEventListener(type, endStick);
+      domElement.addEventListener(type, endTouchLook);
+    });
+    window.addEventListener('resize', clearTouchInputs);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) clearTouchInputs();
+    });
+
+    touchControls.addEventListener('keydown', function (e) {
+      if (e.code === 'Space') e.stopPropagation();
+    });
+    bindTouchAction('touch-interact', function () {
+      tryInteract(activeCanInteract, activeBoard);
+    });
+    bindTouchAction('touch-return', function () {
+      dropCarriedPiece(false);
+    });
+    bindTouchAction('touch-jump', function () {
+      touchJumpQueued = true;
+    });
+  }
+
   function onKeyDown(e) {
     if (!enabled) return;
     var code = e.code;
@@ -969,8 +1136,7 @@
     if (isPointerLocked()) {
       var mx = Math.max(-180, Math.min(180, e.movementX || 0));
       var my = Math.max(-180, Math.min(180, e.movementY || 0));
-      yaw -= mx * MOUSE_SENSITIVITY;
-      pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - my * MOUSE_SENSITIVITY));
+      applyLookDelta(mx, my, MOUSE_SENSITIVITY);
       return;
     }
 
@@ -985,8 +1151,7 @@
       }
 
       if (dragMoved) {
-        yaw -= dx * DRAG_SENSITIVITY;
-        pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - dy * DRAG_SENSITIVITY));
+        applyLookDelta(dx, dy, DRAG_SENSITIVITY);
       }
     }
   }
@@ -1054,6 +1219,8 @@
     var inputForward = 0;
     var inputStrafe = 0;
     if (enabled) {
+      inputForward = touchForward;
+      inputStrafe = touchStrafe;
       if (keys['KeyW'] || keys['ArrowUp']) inputForward += 1;
       if (keys['KeyS'] || keys['ArrowDown']) inputForward -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) inputStrafe += 1;
@@ -1067,7 +1234,7 @@
     tmpVecC.set(0, 0, 0);
     if (inputForward !== 0) tmpVecC.addScaledVector(tmpForward, inputForward);
     if (inputStrafe !== 0) tmpVecC.addScaledVector(tmpRight, inputStrafe);
-    if (tmpVecC.lengthSq() > 1e-6) tmpVecC.normalize();
+    if (tmpVecC.lengthSq() > 1) tmpVecC.normalize();
 
     var accel = carrying ? 11.0 : 18.0;
     var targetVx = tmpVecC.x * moveCap;
@@ -1076,10 +1243,11 @@
     velocity.x += (targetVx - velocity.x) * lerpFactor;
     velocity.z += (targetVz - velocity.z) * lerpFactor;
 
-    if (enabled && isGrounded && keys['Space']) {
+    if (enabled && isGrounded && (keys['Space'] || touchJumpQueued)) {
       velocity.y = carrying ? JUMP_SPEED_CARRIED : JUMP_SPEED_NORMAL;
       isGrounded = false;
     }
+    touchJumpQueued = false;
 
     velocity.y -= GRAVITY * clampedDt;
 
@@ -1167,6 +1335,7 @@
     buildFirstPersonArms();
     ensureThirdPersonAvatar();
     bindEvents();
+    bindTouchControls();
     resetPose();
   }
 
@@ -1189,6 +1358,7 @@
     getViewMode: getViewMode,
     toggleView: toggleView,
     setCinematic: setCinematic,
+    usesTouchControls: usesTouchControls,
     requestPointerLock: requestPointerLock,
     isPointerLocked: isPointerLocked,
     getCarryingPiece: getCarryingPiece,

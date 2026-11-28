@@ -160,6 +160,8 @@
 
     els.promptPill = byId('prompt-pill');
     els.promptText = byId('prompt-text');
+    els.touchInteract = byId('touch-interact');
+    els.touchReturn = byId('touch-return');
 
     buildMiniBoard();
     syncModeRadios(currentMode);
@@ -426,6 +428,7 @@
 
     // 回合橫幅
     var turn = state.turn || 'player';
+    var touchInput = Boolean(state.touchInput);
     var aiStatus = state.aiStatus || {};
     var turnKey =
       turn +
@@ -434,10 +437,17 @@
       '|' +
       (aiStatus.state || '') +
       '|' +
-      Boolean(aiStatus.isCarrying);
+      Boolean(aiStatus.isCarrying) +
+      '|' +
+      touchInput;
 
     if (turnKey !== memo.turnKey && els.turnBanner) {
       memo.turnKey = turnKey;
+      if (touchInput && els.touchInteract && els.touchReturn) {
+        els.touchInteract.textContent = state.isCarrying ? '放置' : '撿起';
+        els.touchInteract.disabled = turn !== 'player';
+        els.touchReturn.hidden = !state.isCarrying;
+      }
       els.turnBanner.classList.remove('tone-player', 'tone-ai', 'tone-ended');
       if (turn === 'ai') {
         els.turnBanner.classList.add('tone-ai');
@@ -448,7 +458,11 @@
         els.turnBanner.classList.add('tone-ended');
         if (els.turnBadgeIcon) els.turnBadgeIcon.innerHTML = SVG_TURN_DONE;
         if (els.turnTitle) els.turnTitle.textContent = '本局對戰結束';
-        if (els.turnSubtitle) els.turnSubtitle.textContent = '查看戰報或按 R 迅速展開下一回合';
+        if (els.turnSubtitle) {
+          els.turnSubtitle.textContent = touchInput
+            ? '點按戰報中的「再玩一局」開啟下一回合'
+            : '查看戰報或按 R 迅速展開下一回合';
+        }
       } else {
         els.turnBanner.classList.add('tone-player');
         if (els.turnBadgeIcon) els.turnBadgeIcon.innerHTML = SVG_X_MINI;
@@ -456,8 +470,9 @@
           els.turnTitle.textContent = state.isCarrying ? '負重搬運中！將木頭 X 放上九宮格' : '輪到修塔爾克了！搬運木頭 X';
         }
         if (els.turnSubtitle) {
+          var placeHint = touchInput ? '瞄準石格後點按「放置」' : '瞄準石格按 E / 左鍵放置';
           els.turnSubtitle.textContent = state.isCarrying
-            ? '雙手扛木移動速度大幅降低，瞄準石格按 E / 左鍵放置'
+            ? '雙手扛木移動速度大幅降低，' + placeHint
             : '走到森林空地邊緣的木架撿起巨大木頭「X」';
         }
       }
@@ -514,7 +529,7 @@
       (els.mainMenu && !els.mainMenu.classList.contains('hidden')) ||
       (els.startOverlay && !els.startOverlay.classList.contains('hidden'));
     var resultOpen = els.resultModal && !els.resultModal.classList.contains('hidden');
-    var canRelock = !overlaysOpen && state.pointerLocked === false;
+    var canRelock = !touchInput && !overlaysOpen && state.pointerLocked === false;
     var showLockHint = canRelock && !resultOpen && turn !== 'ended';
     if (showLockHint !== memo.pointerLocked && els.pointerLockHint) {
       memo.pointerLocked = showLockHint;
