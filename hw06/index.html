@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>葬送的井字棋 · HW06 1142932</title>
+  <link rel="icon" type="image/svg+xml" href="assets/game-seal.svg" />
+  <link rel="preload" href="assets/title-serif.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+
+  <script defer src="src/loading.js"></script>
+  <script defer src="lib/three.min.js"></script>
+  <script defer src="src/textures.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/ai.js"></script>
+  <script defer src="src/world.js"></script>
+  <script defer src="src/cutin.js"></script>
+  <script defer src="src/magic.js"></script>
+  <script defer src="src/flower.js"></script>
+  <script defer src="src/fireflies.js"></script>
+  <script defer src="src/character.js"></script>
+  <script defer src="src/stark.js"></script>
+  <script defer src="src/player.js"></script>
+  <script defer src="src/ui.js"></script>
+  <script defer src="src/game.js"></script>
+</head>
+<body>
+  <section id="loading-screen" class="loading-screen" aria-labelledby="loading-heading">
+    <div class="loading-content">
+      <svg class="loading-seal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <defs>
+          <path id="seal-rune-0" d="M-5 6 0-6 5 6M-3 1h6"/>
+          <path id="seal-rune-1" d="M-3 6V-6l7 5-7 7M-3 2l7 4"/>
+          <path id="seal-rune-2" d="M-5-5 4 5M4-5-5 5M0-7V7"/>
+          <path id="seal-rune-3" d="M-5-3 0-7 5-3 0 1-5-3M0 1v6"/>
+          <path id="seal-rune-4" d="M-4 6V-6M-4-3 4-6 4 0-4 3"/>
+          <path id="seal-rune-5" d="M0 7V-6M-5-4 0 0l5-4M-5 1l5 4 5-4"/>
+          <path id="seal-rune-6" d="M-5 5 2-6 5-1 0 5M-4 1h5"/>
+          <path id="seal-rune-7" d="M-4-6v12l8-6-8-6M0-3l4-3"/>
+          <path id="seal-rune-8" d="M-5 5-2-6l6 2-6 5 6 5"/>
+          <path id="seal-rune-9" d="M-5-4 0-7 5-4M0-7v14M-4 4l4-3 4 3"/>
+          <path id="seal-rune-10" d="M-5 5V-5l10 10V-5M-5 0h10"/>
+          <path id="seal-rune-11" d="M-4 6 3-6M-3-2 4 2M-5 2l7 5"/>
+          <path id="seal-rune-12" d="M-5 3 0-6l5 9-5 4-5-4M0-6v8"/>
+          <path id="seal-rune-13" d="M-5-6 0 5 5-6M-5-1h10M0 5v2"/>
+          <path id="seal-rune-14" d="M-4-6v12M-4-2l8-4-3 7 3 5"/>
+          <path id="seal-rune-15" d="M-5-5 5 0-5 5M2-6v12"/>
+          <g id="seal-medallion">
+            <circle r="46" stroke="#205f81" stroke-width="2.7"/>
+            <circle r="40" stroke="#438fa7" stroke-width="1.7"/>
+            <path d="M16.11 -39.87A43 43 0 0 1 39.58 -16.8 M-16.11 39.87A43 43 0 0 1 -39.58 16.8" stroke="#ad884c" stroke-width="1.7"/>
+          </g>
+          <path id="seal-sun-ray" d="M0-18c4-5 7-10 0-18 1 8-5 12-7 18" />
+        </defs>
+
+        <g id="seal-outer">
+          <g transform="translate(300 300)">
+            <g stroke="#206181">
+              <circle r="292" stroke-width="3"/>
+              <circle r="284" stroke-width="1.5"/>
+              <circle r="260" stroke-width="2.45"/>
+              <circle r="241" stroke-width="2.2"/>
+            </g>
+            <circle r="248" stroke="#62a8b8" stroke-width="1.15" opacity=".6"/>
+            <g stroke="#2c7895" stroke-width="1.75">
+              <use href="#seal-rune-0" transform="rotate(0) translate(0 -272)"/>
+              <use href="#seal-rune-13" transform="rotate(4.29) translate(0 -272)"/>
+              <use href="#seal-rune-10" transform="rotate(8.57) translate(0 -272)"/>
+              <use href="#seal-rune-7" transform="rotate(12.86) translate(0 -272)"/>
+              <use href="#seal-rune-4" transform="rotate(17.14) translate(0 -272)"/>
+              <use href="#seal-rune-4" transform="rotate(21.43) translate(0 -272)"/>
+              <use href="#seal-rune-1" transform="rotate(25.71) translate(0 -272)"/>
+              <use href="#seal-rune-14" transform="rotate(30) translate(0 -272)"/>
+              <use href="#seal-rune-11" transform="rotate(34.29) translate(0 -272)"/>
+              <use href="#seal-rune-8" transform="rotate(38.57) translate(0 -272)"/>
+              <use href="#seal-rune-8" transform="rotate(42.86) translate(0 -272)"/>
+              <use href="#seal-rune-5" transform="rotate(47.14) translate(0 -272)"/>
+              <use href="#seal-rune-2" transform="rotate(51.43) translate(0 -272)"/>
+              <use href="#seal-rune-15" transform="rotate(55.71) translate(0 -272)"/>
+              <use href="#seal-rune-12" transform="rotate(60) translate(0 -272)"/>
+              <use href="#seal-rune-12" transform="rotate(64.29) translate(0 -272)"/>
+              <use href="#seal-rune-9" transform="rotate(68.57) translate(0 -272)"/>
+              <use href="#seal-rune-6" transform="rotate(72.86) translate(0 -272)"/>
+              <use href="#seal-rune-3" transform="rotate(77.14) translate(0 -272)"/>
+              <use href="#seal-rune-0" transform="rotate(81.43) translate(0 -272)"/>
+              <use href="#seal-rune-0" transform="rotate(85.71) translate(0 -272)"/>
+              <use href="#seal-rune-13" transform="rotate(90) translate(0 -272)"/>
+              <use href="#seal-rune-10" transform="rotate(94.29) translate(0 -272)"/>
+              <use href="#seal-rune-7" transform="rotate(98.57) translate(0 -272)"/>
+              <use href="#seal-rune-4" transform="rotate(102.86) translate(0 -272)"/>
+              <use href="#seal-rune-4" transform="rotate(107.14) translate(0 -272)"/>
+              <use href="#seal-rune-1" transform="rotate(111.43) translate(0 -272)"/>
+              <use href="#seal-rune-14" transform="rotate(115.71) translate(0 -272)"/>
+              <use href="#seal-rune-11" transform="rotate(120) translate(0 -272)"/>
+              <use href="#seal-rune-8" transform="rotate(124.29) translate(0 -272)"/>
+              <use href="#seal-rune-8" transform="rotate(128.57) translate(0 -272)"/>
+              <use href="#seal-rune-5" transform="rotate(132.86) translate(0 -272)"/>
+              <use href="#seal-rune-2" transform="rotate(137.14) translate(0 -272)"/>
+              <use href="#seal-rune-15" transform="rotate(141.43) translate(0 -272)"/>
+              <use href="#seal-rune-12" transform="rotate(145.71) translate(0 -272)"/>
+              <use href="#seal-rune-12" transform="rotate(150) translate(0 -272)"/>
+              <use href="#seal-rune-9" transform="rotate(154.29) translate(0 -272)"/>
+              <use href="#seal-rune-6" transform="rotate(158.57) translate(0 -272)"/>
+              <use href="#seal-rune-3" transform="rotate(162.86) translate(0 -272)"/>
+              <use href="#seal-rune-0" transform="rotate(167.14) translate(0 -272)"/>
+              <use href="#seal-rune-0" transform="rotate(171.43) translate(0 -272)"/>
+              <use href="#seal-rune-13" transform="rotate(175.71) translate(0 -272)"/>
+              <use href="#seal-rune-10" transform="rotate(180) translate(0 -272)"/>
+              <use href="#seal-rune-7" transform="rotate(184.29) translate(0 -272)"/>
+              <use href="#seal-rune-4" transform="rotate(188.57) translate(0 -272)"/>
+              <use href="#seal-rune-4" transform="rotate(192.86) translate(0 -272)"/>
+              <use href="#seal-rune-1" transform="rotate(197.14) translate(0 -272)"/>
+              <use href="#seal-rune-14" transform="rotate(201.43) translate(0 -272)"/>
+              <use href="#seal-rune-11" transform="rotate(205.71) translate(0 -272)"/>
+              <use href="#seal-rune-8" transform="rotate(210) translate(0 -272)"/>
+              <use href="#seal-rune-8" transform="rotate(214.29) translate(0 -272)"/>
+              <use href="#seal-rune-5" transform="rotate(218.57) translate(0 -272)"/>
+              <use href="#seal-rune-2" transform="rotate(222.86) translate(0 -272)"/>
+              <use href="#seal-rune-15" transform="rotate(227.14) translate(0 -272)"/>
+              <use href="#seal-rune-12" transform="rotate(231.43) translate(0 -272)"/>
+              <use href="#seal-rune-12" transform="rotate(235.71) translate(0 -272)"/>
+              <use href="#seal-rune-9" transform="rotate(240) translate(0 -272)"/>
+              <use href="#seal-rune-6" transform="rotate(244.29) translate(0 -272)"/>
+              <use href="#seal-rune-3" transform="rotate(248.57) translate(0 -272)"/>
+              <use href="#seal-rune-0" transform="rotate(252.86) translate(0 -272)"/>
+              <use href="#seal-rune-0" transform="rotate(257.14) translate(0 -272)"/>
+              <use href="#seal-rune-13" transform="rotate(261.43) translate(0 -272)"/>
+              <use href="#seal-rune-10" transform="rotate(265.71) translate(0 -272)"/>
+              <use href="#seal-rune-7" transform="rotate(270) translate(0 -272)"/>
+              <use href="#seal-rune-4" transform="rotate(274.29) translate(0 -272)"/>
+              <use href="#seal-rune-4" transform="rotate(278.57) translate(0 -272)"/>
+              <use href="#seal-rune-1" transform="rotate(282.86) translate(0 -272)"/>
+              <use href="#seal-rune-14" transform="rotate(287.14) translate(0 -272)"/>
+              <use href="#seal-rune-11" transform="rotate(291.43) translate(0 -272)"/>
+              <use href="#seal-rune-8" transform="rotate(295.71) translate(0 -272)"/>
+              <use href="#seal-rune-8" transform="rotate(300) translate(0 -272)"/>
+              <use href="#seal-rune-5" transform="rotate(304.29) translate(0 -272)"/>
+              <use href="#seal-rune-2" transform="rotate(308.57) translate(0 -272)"/>
+              <use href="#seal-rune-15" transform="rotate(312.86) translate(0 -272)"/>
+              <use href="#seal-rune-12" transform="rotate(317.14) translate(0 -272)"/>
+              <use href="#seal-rune-12" transform="rotate(321.43) translate(0 -272)"/>
+              <use href="#seal-rune-9" transform="rotate(325.71) translate(0 -272)"/>
+              <use href="#seal-rune-6" transform="rotate(330) translate(0 -272)"/>
+              <use href="#seal-rune-3" transform="rotate(334.29) translate(0 -272)"/>
+              <use href="#seal-rune-0" transform="rotate(338.57) translate(0 -272)"/>
+              <use href="#seal-rune-0" transform="rotate(342.86) translate(0 -272)"/>
+              <use href="#seal-rune-13" transform="rotate(347.14) translate(0 -272)"/>
+              <use href="#seal-rune-10" transform="rotate(351.43) translate(0 -272)"/>
+              <use href="#seal-rune-7" transform="rotate(355.71) translate(0 -272)"/>
+            </g>
+            <path d="M238.94 31.46L257.78 33.94 M232.79 62.38L251.14 67.29 M222.65 92.23L240.21 99.5 M208.71 120.5L225.17 130 M191.2 146.71L206.27 158.28 M170.41 170.41L183.85 183.85 M146.71 191.2L158.28 206.27 M120.5 208.71L130 225.17 M92.23 222.65L99.5 240.21 M62.38 232.79L67.29 251.14 M31.46 238.94L33.94 257.78 M-31.46 238.94L-33.94 257.78 M-62.38 232.79L-67.29 251.14 M-92.23 222.65L-99.5 240.21 M-120.5 208.71L-130 225.17 M-146.71 191.2L-158.28 206.27 M-170.41 170.41L-183.85 183.85 M-191.2 146.71L-206.27 158.28 M-208.71 120.5L-225.17 130 M-222.65 92.23L-240.21 99.5 M-232.79 62.38L-251.14 67.29 M-238.94 31.46L-257.78 33.94 M-238.94 -31.46L-257.78 -33.94 M-232.79 -62.38L-251.14 -67.29 M-222.65 -92.23L-240.21 -99.5 M-208.71 -120.5L-225.17 -130 M-191.2 -146.71L-206.27 -158.28 M-170.41 -170.41L-183.85 -183.85 M-146.71 -191.2L-158.28 -206.27 M-120.5 -208.71L-130 -225.17 M-92.23 -222.65L-99.5 -240.21 M-62.38 -232.79L-67.29 -251.14 M-31.46 -238.94L-33.94 -257.78 M31.46 -238.94L33.94 -257.78 M62.38 -232.79L67.29 -251.14 M92.23 -222.65L99.5 -240.21 M120.5 -208.71L130 -225.17 M146.71 -191.2L158.28 -206.27 M170.41 -170.41L183.85 -183.85 M191.2 -146.71L206.27 -158.28 M208.71 -120.5L225.17 -130 M222.65 -92.23L240.21 -99.5 M232.79 -62.38L251.14 -67.29 M238.94 -31.46L257.78 -33.94" stroke="#448aa2" stroke-width="2.05"/>
+            <path d="M241 0L260 0 M0 241L0 260 M-241 0L-260 0 M0 -241L0 -260" stroke="#a37b3c" stroke-width="2.4"/>
+            <path d="M290.4 -30.52A292 292 0 0 1 290.4 30.52 M30.52 290.4A292 292 0 0 1 -30.52 290.4 M-290.4 30.52A292 292 0 0 1 -290.4 -30.52 M-30.52 -290.4A292 292 0 0 1 30.52 -290.4" stroke="#62acbd" stroke-width="3.55"/>
+          </g>
+        </g>
+
+        <g id="seal-inner">
+          <g transform="translate(300 300)">
+            <path d="M19.7 -225.14A226 226 0 0 1 204.83 95.51 M185.13 129.63A226 226 0 0 1 -185.13 129.63 M-204.83 95.51A226 226 0 0 1 -19.7 -225.14" stroke="#205f81" stroke-width="2.7"/>
+            <path d="M41.6 -213.99A218 218 0 0 1 206.12 70.97 M164.53 143.02A218 218 0 0 1 -164.53 143.02 M-206.12 70.97A218 218 0 0 1 -41.6 -213.99" stroke="#4d94aa" stroke-width="1.65"/>
+            <path d="M50.62 -139.07A148 148 0 0 1 145.75 25.7 M95.13 113.37A148 148 0 0 1 -95.13 113.37 M-145.75 25.7A148 148 0 0 1 -50.62 -139.07" stroke="#236682" stroke-width="2.4"/>
+            <path d="M55.09 -129.79A141 141 0 0 1 139.95 17.18 M84.86 112.61A141 141 0 0 1 -84.86 112.61 M-139.95 17.18A141 141 0 0 1 -55.09 -129.79" stroke="#579eb2" stroke-width="1.5"/>
+            <path d="M19.7 -225.14L30.48 -216.87 M-19.7 -225.14L-30.48 -216.87 M185.13 129.63L172.57 134.83 M204.83 95.51L203.05 82.04 M-204.83 95.51L-203.05 82.04 M-185.13 129.63L-172.57 134.83" stroke="#4d94aa" stroke-width="1.5"/>
+
+            <g stroke="#236f8d" stroke-width="1.7">
+              <use href="#seal-rune-0" transform="rotate(23) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-4" transform="rotate(32.25) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-8" transform="rotate(41.5) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-9" transform="rotate(50.75) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-13" transform="rotate(60) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-1" transform="rotate(69.25) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-2" transform="rotate(78.5) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-6" transform="rotate(87.75) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-10" transform="rotate(97) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-5" transform="rotate(143) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-9" transform="rotate(152.25) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-13" transform="rotate(161.5) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-14" transform="rotate(170.75) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-2" transform="rotate(180) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-6" transform="rotate(189.25) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-7" transform="rotate(198.5) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-11" transform="rotate(207.75) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-15" transform="rotate(217) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-10" transform="rotate(263) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-14" transform="rotate(272.25) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-2" transform="rotate(281.5) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-3" transform="rotate(290.75) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-7" transform="rotate(300) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-11" transform="rotate(309.25) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-12" transform="rotate(318.5) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-0" transform="rotate(327.75) translate(0 -184) scale(1.48)"/>
+              <use href="#seal-rune-4" transform="rotate(337) translate(0 -184) scale(1.48)"/>
+            </g>
+
+            <g stroke-width="1.85">
+              <polygon points="80,-138.56 80,138.56 -160,0" stroke="#277c98"/>
+              <polygon points="-80,-138.56 160,0 -80,138.56" stroke="#579eb2"/>
+            </g>
+            <polygon points="16.98,-120.81 120.81,16.98 -16.98,120.81 -120.81,-16.98" stroke="#458fa7" stroke-width="1.65"/>
+            <g fill="#fff" stroke="#2d7e99" stroke-width="1.65">
+              <circle cx="160" cy="0" r="3.45"/>
+              <circle cx="80" cy="138.56" r="3.45"/>
+              <circle cx="-80" cy="138.56" r="3.45"/>
+              <circle cx="-160" cy="0" r="3.45"/>
+              <circle cx="-80" cy="-138.56" r="3.45"/>
+              <circle cx="80" cy="-138.56" r="3.45"/>
+            </g>
+
+            <g stroke="#286f8d">
+              <circle r="86" stroke-width="2.05"/>
+              <polygon points="25.26,-60.98 60.98,-25.26 60.98,25.26 25.26,60.98 -25.26,60.98 -60.98,25.26 -60.98,-25.26 -25.26,-60.98" stroke-width="1.65"/>
+              <g stroke="#387d96" stroke-width="1.85">
+                <use href="#seal-rune-4" transform="rotate(0) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-13" transform="rotate(15) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-6" transform="rotate(30) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-15" transform="rotate(45) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-8" transform="rotate(60) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-1" transform="rotate(75) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-10" transform="rotate(90) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-3" transform="rotate(105) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-12" transform="rotate(120) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-5" transform="rotate(135) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-14" transform="rotate(150) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-7" transform="rotate(165) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-0" transform="rotate(180) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-9" transform="rotate(195) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-2" transform="rotate(210) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-11" transform="rotate(225) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-4" transform="rotate(240) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-13" transform="rotate(255) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-6" transform="rotate(270) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-15" transform="rotate(285) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-8" transform="rotate(300) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-1" transform="rotate(315) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-10" transform="rotate(330) translate(0 -76) scale(0.68)"/>
+                <use href="#seal-rune-3" transform="rotate(345) translate(0 -76) scale(0.68)"/>
+              </g>
+              <path d="M0-50 43.3 25-43.3 25Z M0 50-43.3-25 43.3-25Z" stroke-width="1.7"/>
+              <path d="M0-24 24 0 0 24-24 0Z" stroke="#4d98ad" stroke-width="1.7"/>
+              <path d="M0-13 13 0 0 13-13 0Z" fill="#d9edf2" stroke="#a5803e" stroke-width="1.55"/>
+              <path d="M0-5 5 0 0 5-5 0Z" fill="#266b89" stroke="none"/>
+            </g>
+
+            <g transform="translate(0 -168)">
+              <use href="#seal-medallion"/>
+              <circle r="18.25" fill="#fffdf6" stroke="#205f81" stroke-width="2.2"/>
+              <circle r="13" stroke="#ae8847" stroke-width="1.45"/>
+              <g stroke="#337e96" stroke-width="2.05">
+                <use href="#seal-sun-ray" transform="rotate(0)"/>
+                <use href="#seal-sun-ray" transform="rotate(45)"/>
+                <use href="#seal-sun-ray" transform="rotate(90)"/>
+                <use href="#seal-sun-ray" transform="rotate(135)"/>
+                <use href="#seal-sun-ray" transform="rotate(180)"/>
+                <use href="#seal-sun-ray" transform="rotate(225)"/>
+                <use href="#seal-sun-ray" transform="rotate(270)"/>
+                <use href="#seal-sun-ray" transform="rotate(315)"/>
+              </g>
+              <circle r="3" fill="#a5803e"/>
+            </g>
+
+            <g transform="translate(145.49 84)">
+              <use href="#seal-medallion"/>
+              <path d="M17-25A29 29 0 1 0 17 25C-5 22-14 9-12-4-10-16 1-23 17-25Z" fill="#eaf6f8" stroke="#205f81" stroke-width="2.3"/>
+              <path d="M-21-9a20 20 0 0 0 9 27" stroke="#5e9eb2" stroke-width="1.45"/>
+              <path d="M16-9l2.2 6.8L25 0l-6.8 2.2L16 9l-2.2-6.8L7 0l6.8-2.2Z" fill="#fffdf6" stroke="#a5803e" stroke-width="1.5"/>
+              <circle cx="29" cy="-13" r="1.8" fill="#437f96"/>
+            </g>
+
+            <g transform="translate(-145.49 84)">
+              <use href="#seal-medallion"/>
+              <polygon points="0,-32 3.44,-8.31 18.38,-18.38 8.31,-3.44 32,0 8.31,3.44 18.38,18.38 3.44,8.31 0,32 -3.44,8.31 -18.38,18.38 -8.31,3.44 -32,0 -8.31,-3.44 -18.38,-18.38 -3.44,-8.31" fill="#e9f5f8" stroke="#205f81" stroke-width="2.15"/>
+              <path d="M0-32V32M-32 0h64M-18.4-18.4l36.8 36.8m0-36.8-36.8 36.8" stroke="#428ca3" stroke-width="1.45"/>
+              <circle r="5" fill="#fffdf6" stroke="#a5803e" stroke-width="1.5"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+      <h1 id="loading-heading" class="game-wordmark">葬送<span class="game-wordmark-particle">的</span>井字棋</h1>
+      <div class="loading-details">
+        <p id="loading-message" role="status">正在準備遊戲資源</p>
+        <span id="loading-percent" aria-hidden="true">0%</span>
+      </div>
+      <div id="loading-progress" class="loading-progress" role="progressbar" aria-label="遊戲載入進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span></span>
+      </div>
+      <button id="loading-retry" class="parchment-cta-btn loading-retry" type="button" hidden>重新載入</button>
+      <noscript><p>請啟用 JavaScript 以進入遊戲。</p></noscript>
+    </div>
+  </section>
+  <div id="game-shell" class="title-screen is-loading" aria-busy="true" inert>
+    <!-- 3D WebGL 森林場景畫布 -->
+    <canvas id="game-canvas" aria-label="葬送的井字棋 3D 遊戲畫面"></canvas>
+
+    <section id="main-menu" class="main-menu" aria-labelledby="main-menu-heading">
+      <h1 id="main-menu-heading" class="main-menu-title game-wordmark">葬送<span class="game-wordmark-particle">的</span><span class="game-wordmark-sigil">井</span>字棋</h1>
+      <picture>
+        <source srcset="assets/menu-stark.webp" type="image/webp" />
+        <img class="main-portrait main-portrait--stark" src="assets/menu-stark.png" alt="修塔爾克" decoding="async" draggable="false" />
+      </picture>
+      <picture>
+        <source srcset="assets/menu-frieren.webp" type="image/webp" />
+        <img class="main-portrait main-portrait--frieren" src="assets/menu-frieren.png" alt="芙莉蓮" decoding="async" draggable="false" />
+      </picture>
+      <div class="main-menu-actions">
+        <button id="btn-main-start" class="wood-cta-btn main-menu-start" type="button">開始遊戲</button>
+        <button id="btn-main-guide" class="parchment-cta-btn main-menu-guide" type="button" aria-haspopup="dialog" aria-controls="start-overlay">玩法與模式</button>
+      </div>
+    </section>
+
+    <!-- 遊戲中 HUD -->
+    <div id="hud" class="hud" data-view="first" aria-live="polite">
+      <!-- 左上角：木牌標題與積分榜 -->
+      <section class="wood-plaque score-plaque" aria-label="標題與比數">
+        <span class="nail nail-tl" aria-hidden="true"></span>
+        <span class="nail nail-tr" aria-hidden="true"></span>
+        <span class="nail nail-bl" aria-hidden="true"></span>
+        <span class="nail nail-br" aria-hidden="true"></span>
+
+        <div class="plaque-header">
+          <span class="game-emblem" aria-hidden="true">
+            <img src="assets/game-seal.svg" width="27" height="27" alt="" />
+          </span>
+          <div class="plaque-titles">
+            <span class="badge-hw">HW06 1142932</span>
+            <h1 class="game-mini-title game-wordmark">葬送<span class="game-wordmark-particle">的</span>井字棋</h1>
+          </div>
+        </div>
+
+        <div class="score-strip">
+          <div class="score-chip score-player">
+            <span class="chip-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <use href="#glyph-piece-x" />
+              </svg>
+            </span>
+            <span class="chip-label">修塔爾克 (X)</span>
+            <strong id="score-player" class="chip-value">0</strong>
+          </div>
+          <div class="score-chip score-draw">
+            <span class="chip-label">平手</span>
+            <strong id="score-draw" class="chip-value">0</strong>
+          </div>
+          <div class="score-chip score-ai">
+            <span class="chip-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <use href="#glyph-piece-o" />
+              </svg>
+            </span>
+            <span class="chip-label">芙莉蓮 (O)</span>
+            <strong id="score-ai" class="chip-value">0</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- 上方中央：懸掛木牌回合指示與模式標籤 -->
+      <section class="turn-cluster" aria-label="目前回合狀態">
+        <div class="rope-hangers" aria-hidden="true">
+          <span></span><span></span>
+        </div>
+        <div id="turn-banner" class="wood-plaque turn-banner tone-player">
+          <span class="nail nail-tl" aria-hidden="true"></span>
+          <span class="nail nail-tr" aria-hidden="true"></span>
+          <div class="turn-main-row">
+            <span id="turn-badge-icon" class="turn-badge-icon" aria-hidden="true"></span>
+            <div class="turn-text-group">
+              <div id="turn-title" class="turn-title">輪到你了！搬運木頭 X</div>
+              <div id="turn-subtitle" class="turn-subtitle">走到空地周圍撿起巨大木頭 X，搬至中央石頭九宮格</div>
+            </div>
+            <span id="mode-pill" class="mode-pill">標準模式 · 不敗</span>
+          </div>
+        </div>
+
+        <button id="pointer-lock-hint" type="button" class="parchment-chip lock-hint hidden">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <use href="#glyph-pointer" />
+          </svg>
+          <span>點擊畫面鎖定滑鼠視角（或按住滑鼠拖曳轉頭）</span>
+        </button>
+      </section>
+
+      <!-- 右上角：木質控制按鈕 + 迷你九宮格雷達 -->
+      <aside class="right-dock" aria-label="控制與戰術小棋盤">
+        <div class="wood-controls">
+          <button id="btn-mute" type="button" class="wood-icon-btn" title="聲音開關 (M)" aria-label="切換遊戲音樂與音效">
+            <svg id="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <use href="#glyph-sound-on" />
+            </svg>
+            <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <use href="#glyph-sound-off" />
+            </svg>
+          </button>
+
+          <button id="btn-hud-mode" type="button" class="wood-pill-btn" title="切換遊戲模式">
+            <span id="hud-mode-btn-label">切變體</span>
+          </button>
+
+          <button id="btn-restart" type="button" class="wood-icon-btn" title="重新開局 (R)" aria-label="重新開局">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <use href="#glyph-restart" />
+            </svg>
+          </button>
+
+          <button id="btn-help" type="button" class="wood-icon-btn" title="說明 / 暫停" aria-label="開啟說明與暫停選單">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <use href="#glyph-guide" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="parchment-panel mini-board-card">
+          <div class="mini-board-header">
+            <span>九宮格戰況</span>
+            <span id="shift-rule-note" class="shift-note hidden">三子上限 · 閃框將回收</span>
+          </div>
+          <div id="mini-board" class="mini-board" role="grid" aria-label="井字棋九宮格戰況圖"></div>
+        </div>
+      </aside>
+
+      <!-- 畫面正中央：動態十字準心 -->
+      <div id="crosshair" class="crosshair" data-state="default" aria-hidden="true">
+        <svg class="ch-svg ch-default" viewBox="0 0 48 48" width="40" height="40">
+          <use href="#glyph-aim-default" />
+        </svg>
+        <svg class="ch-svg ch-pickup" viewBox="0 0 56 56" width="52" height="52">
+          <use href="#glyph-aim-pickup" />
+        </svg>
+        <svg class="ch-svg ch-place" viewBox="0 0 56 56" width="52" height="52">
+          <use href="#glyph-aim-place" />
+        </svg>
+        <svg class="ch-svg ch-blocked" viewBox="0 0 56 56" width="48" height="48">
+          <use href="#glyph-aim-blocked" />
+        </svg>
+      </div>
+
+      <!-- Toast 通知區 -->
+      <div id="toast-container" class="toast-container" aria-live="assertive"></div>
+
+      <!-- 下方中央：互動提示與快捷鍵 -->
+      <section class="bottom-hud" aria-label="操作提示">
+        <div id="prompt-pill" class="parchment-panel prompt-pill tone-neutral">
+          <span class="prompt-dot" aria-hidden="true"></span>
+          <span id="prompt-text">前往場邊搬運巨大木頭「X」</span>
+        </div>
+
+        <button id="btn-view" type="button" class="wood-pill-btn view-toggle" title="切換視角 (V)" aria-label="切換視角，目前為第一人稱" aria-keyshortcuts="V">
+          <kbd aria-hidden="true">V</kbd>
+          <span id="view-label">第一人稱</span>
+        </button>
+
+        <div class="key-hints" aria-label="按鍵說明">
+          <span><kbd>WASD</kbd> 移動</span>
+          <span><kbd>Shift</kbd> 衝刺</span>
+          <span><kbd>Space</kbd> 跳躍</span>
+          <span><kbd>E</kbd> / <kbd>左鍵</kbd> 撿起・放置</span>
+          <span><kbd>Q</kbd> / <kbd>右鍵</kbd> 放回原位</span>
+          <span><kbd>R</kbd> 重開</span>
+          <span><kbd>M</kbd> 靜音</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- 魔法過場 -->
+    <div id="magic-flash" class="magic-flash" aria-hidden="true"></div>
+    <canvas id="cutin-canvas" class="cutin-canvas hidden" aria-hidden="true"></canvas>
+
+    <!-- 玩法與模式 / 暫停木牌圖鑑浮層 -->
+    <div id="start-overlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="start-heading" tabindex="-1">
+      <div class="field-guide-card">
+        <span class="nail nail-tl" aria-hidden="true"></span>
+        <span class="nail nail-tr" aria-hidden="true"></span>
+        <span class="nail nail-bl" aria-hidden="true"></span>
+        <span class="nail nail-br" aria-hidden="true"></span>
+
+        <header class="guide-header">
+          <div class="guide-crest" aria-hidden="true">
+            <img src="assets/game-seal.svg" width="54" height="54" alt="" />
+          </div>
+          <div class="guide-title-block">
+            <div class="guide-badges">
+              <span class="badge-hw">HW06 1142932</span>
+              <span id="paused-pill" class="badge-paused hidden">遊戲暫停中</span>
+            </div>
+            <h2 id="start-heading" class="guide-title game-wordmark">葬送<span class="game-wordmark-particle">的</span>井字棋</h2>
+            <p class="guide-subtitle">葬送的芙莉蓮 × 森林搬運對決</p>
+          </div>
+        </header>
+
+        <div class="guide-steps">
+          <article class="step-card">
+            <div class="step-icon" aria-hidden="true">
+              <svg viewBox="0 0 44 44" width="38" height="38">
+                <use href="#glyph-step-explore" />
+              </svg>
+            </div>
+            <h3>1. 探索森林空地</h3>
+            <p>滑鼠轉向（點擊鎖定或拖曳視角），以 <strong>WASD</strong> 移動、<strong>Space</strong> 跳躍、<strong>Shift</strong> 衝刺。按 <strong>V</strong> 在第一與第三人稱之間切換。</p>
+          </article>
+
+          <article class="step-card">
+            <div class="step-icon" aria-hidden="true">
+              <svg viewBox="0 0 44 44" width="38" height="38">
+                <use href="#glyph-step-carry" />
+              </svg>
+            </div>
+            <h3>2. 搬起巨大木頭 X（負重減速！）</h3>
+            <p>走到場邊樹樁架，對準木頭 <strong>X</strong> 按 <strong>E / 左鍵</strong> 雙手舉起。搬運時會<strong>負重減速</strong>。按 <strong>Q / 右鍵</strong> 可將棋子放回原位。</p>
+          </article>
+
+          <article class="step-card">
+            <div class="step-icon" aria-hidden="true">
+              <svg viewBox="0 0 44 44" width="38" height="38">
+                <use href="#glyph-step-place" />
+              </svg>
+            </div>
+            <h3>3. 放置石頭九宮格</h3>
+            <p>你扮演修塔爾克，先手執 <strong>X</strong>，走到中央石頭九宮格，瞄準空格按 <strong>E / 左鍵</strong> 放置，與芙莉蓮（<strong>O</strong>）對決！</p>
+          </article>
+        </div>
+
+        <fieldset class="mode-selector">
+          <legend>選擇對戰規則</legend>
+          <label class="mode-option">
+            <input type="radio" name="game-mode" value="standard" checked />
+            <span class="mode-card">
+              <span class="mode-card-title">標準模式（電腦後手不敗）</span>
+              <span class="mode-card-desc">經典 3×3 井字棋，芙莉蓮以完全賽局演算後手出棋。</span>
+            </span>
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="game-mode" value="shift" />
+            <span class="mode-card">
+              <span class="mode-card-title">動態變體（三子限位循環）</span>
+              <span class="mode-card-desc">雙方最多同時保留 3 枚棋子，落下第 4 枚時最早的一枚將彈回木架！</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <footer class="guide-actions">
+          <button id="btn-start" type="button" class="wood-cta-btn">開始遊戲</button>
+          <button id="btn-main-back" type="button" class="parchment-cta-btn hidden">回主畫面</button>
+          <button id="btn-overlay-restart" type="button" class="parchment-cta-btn hidden">重新開始本局</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 左上角戰報 -->
+    <section id="result-modal" class="parchment-panel result-card hidden" aria-labelledby="result-title">
+      <div class="result-header">
+        <div id="result-illustration" class="result-illustration" aria-hidden="true"></div>
+        <div>
+          <h2 id="result-title" class="result-title">平手收竿！</h2>
+          <span id="result-mode-tag" class="result-mode-tag">標準模式</span>
+        </div>
+      </div>
+      <p id="result-message" class="result-message">旗鼓相當的森林搬運對決！</p>
+
+      <div class="result-scores">
+        <div class="r-score"><span>修塔爾克 (X)</span><strong id="result-score-player">0</strong></div>
+        <div class="r-score"><span>平手</span><strong id="result-score-draw">0</strong></div>
+        <div class="r-score"><span>芙莉蓮 (O)</span><strong id="result-score-ai">0</strong></div>
+      </div>
+
+      <div class="result-actions">
+        <button id="btn-play-again" type="button" class="wood-cta-btn" aria-keyshortcuts="R">再玩一局 <kbd aria-hidden="true">R</kbd></button>
+        <button id="btn-switch-mode" type="button" class="parchment-cta-btn" aria-keyshortcuts="T">切換模式 <kbd aria-hidden="true">T</kbd></button>
+      </div>
+      <div class="result-helper">
+        <span><kbd>Esc</kbd> 釋放滑鼠後可點選按鈕</span>
+        <button id="btn-result-lock" type="button" class="hidden">鎖定滑鼠</button>
+      </div>
+    </section>
+  </div>
+  <svg class="ui-icon-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="glyph-piece-x" viewBox="0 0 24 24">
+      <path d="m3.2 6.6 3.4-3.4 14.2 14.2-3.4 3.4Z" fill="#985335" stroke="#463026" stroke-width="1.55" stroke-linejoin="round"/>
+      <path d="m17.4 3.2 3.4 3.4L6.6 20.8l-3.4-3.4Z" fill="#d69256" stroke="#463026" stroke-width="1.55" stroke-linejoin="round"/>
+      <path d="m6.9 17.1 3.8-3.8m2.6-2.6 3.8-3.8" fill="none" stroke="#ffe2a4" stroke-width="1.15" stroke-linecap="round"/>
+      <circle cx="12" cy="12" r="1.15" fill="#673c29"/>
+    </symbol>
+    <symbol id="glyph-piece-o" viewBox="0 0 24 24">
+      <path d="M8.4 3.45h7.2l5 5v7.1l-5 5h-7.2l-5-5v-7.1Zm1.45 4.25L7.7 9.85v4.3l2.15 2.15h4.3l2.15-2.15v-4.3L14.15 7.7Z" fill="#5aa6bc" fill-rule="evenodd" stroke="#25485d" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M5.2 9.3 9.3 5.2h5.25m3.95 10.85-3.6 3.2" fill="none" stroke="#d1f3f8" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="glyph-turn-magic" viewBox="0 0 24 24">
+      <path d="M12 2.4 21.6 12 12 21.6 2.4 12Z" fill="#d8edf4" stroke="#597e98" stroke-width="1.3"/>
+      <path d="M6.55 19 13.9 8.65" fill="none" stroke="#513831" stroke-width="2.1" stroke-linecap="round"/>
+      <circle cx="15.1" cy="6.8" r="3.1" fill="#a6e1f4" stroke="#315d7a" stroke-width="1.6"/>
+      <path d="M17.4 12.6v4m-2-2h4" fill="none" stroke="#3b7692" stroke-width="1.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="glyph-turn-done" viewBox="0 0 24 24">
+      <path d="M8 3.4h8L20.6 8v8L16 20.6H8L3.4 16V8Z" fill="#d8edf4" stroke="#315d7a" stroke-width="1.45"/>
+      <path d="m7.9 12.3 2.65 2.65 5.55-5.8" fill="none" stroke="#315d7a" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="glyph-pointer" viewBox="0 0 24 24">
+      <rect x="6.4" y="4.4" width="11.2" height="15.3" rx="5.4" fill="#e0f1f4" stroke="#2b4e64" stroke-width="1.8"/>
+      <path d="M12 7.9v3.15m5.65-6.7 2.3-2.3M4.3 20l-2 2" fill="none" stroke="#456e82" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="glyph-speaker" viewBox="0 0 24 24">
+      <path d="M3.5 9.15h3.7l5.15-3.9v13.5l-5.15-3.9H3.5Z" fill="#edf6f5" stroke="#293c4d" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="m8.8 9.8 1.8-1.4" fill="none" stroke="#6cacbd" stroke-width="1.15" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="glyph-sound-on" viewBox="0 0 24 24">
+      <use href="#glyph-speaker" />
+      <path d="M15.4 8.75a4.3 4.3 0 0 1 0 6.5m2.8-9.15a7.65 7.65 0 0 1 0 11.8" fill="none" stroke="#b9ecf4" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="glyph-sound-off" viewBox="0 0 24 24">
+      <use href="#glyph-speaker" />
+      <path d="M15.7 9.65l4.7 4.7m0-4.7-4.7 4.7" fill="none" stroke="#ffc19d" stroke-width="2.05" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="glyph-restart" viewBox="0 0 24 24">
+      <path d="M19.5 10.3a7.65 7.65 0 1 0-1.05 6.15" fill="none" stroke="#f5f6ec" stroke-width="1.85" stroke-linecap="round"/>
+      <path d="M19.6 5.2v5.15h-5.15" fill="none" stroke="#bae8f2" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m11.9 9.25 2.65 2.65-2.65 2.65-2.65-2.65Z" fill="#d5eff3"/>
+    </symbol>
+    <symbol id="glyph-guide" viewBox="0 0 24 24">
+      <path d="M12 6.5C9.5 4.65 6.4 4.25 3.6 5.1v12.05c3.05-.8 5.9-.5 8.4 1.45 2.5-1.95 5.35-2.25 8.4-1.45V5.1c-2.8-.85-5.9-.45-8.4 1.4Z" fill="none" stroke="#f5f6ed" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12 6.5v12.1M6.65 9.2l2.4.6m5.9 0 2.4-.6m-2.4 3.8 2.4-.6" fill="none" stroke="#b9e5ed" stroke-width="1.45" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="glyph-aim-default" viewBox="0 0 48 48">
+      <path d="M24 11v4m0 18v4M11 24h4m18 0h4M24 17l7 7-7 7-7-7Z" fill="none" stroke="#223649" stroke-opacity=".84" stroke-width="4.35" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M24 11v4m0 18v4M11 24h4m18 0h4M24 17l7 7-7 7-7-7Z" fill="none" stroke="#e0f7fa" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="24" cy="24" r="1.7" fill="#f8faf1"/>
+    </symbol>
+    <symbol id="glyph-aim-pickup" viewBox="0 0 56 56">
+      <path d="m16 12-6 6 6 6m24-12 6 6-6 6M16 32l-6 6 6 6m24-12 6 6-6 6" fill="none" stroke="#392e2b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m16 12-6 6 6 6m24-12 6 6-6 6M16 32l-6 6 6 6m24-12 6 6-6 6" fill="none" stroke="#f9d595" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"/>
+      <use href="#glyph-piece-x" x="17" y="17" width="22" height="22" />
+    </symbol>
+    <symbol id="glyph-aim-place" viewBox="0 0 56 56">
+      <path d="M20 11h-9v9m25-9h9v9M20 45h-9v-9m25 9h9v-9M28 17v16m-6-6 6 6 6-6m-12 11h12" fill="none" stroke="#203d3c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M20 11h-9v9m25-9h9v9M20 45h-9v-9m25 9h9v-9M28 17v16m-6-6 6 6 6-6m-12 11h12" fill="none" stroke="#b8ebc9" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="glyph-aim-blocked" viewBox="0 0 56 56">
+      <path d="M28 10 46 28 28 46 10 28ZM22 34l12-12" fill="none" stroke="#4a2c34" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M28 10 46 28 28 46 10 28ZM22 34l12-12" fill="none" stroke="#ffc2b0" stroke-width="2.55" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="glyph-step-explore" viewBox="0 0 44 44">
+      <path d="M13.5 3.4h17l10.1 10.1v17L30.5 40.6h-17L3.4 30.5v-17Z" fill="#deede2" stroke="#3c6e68" stroke-width="1.8"/>
+      <circle cx="22" cy="22" r="12.2" fill="none" stroke="#659589" stroke-width="1.3"/>
+      <path d="m28.8 13.6-3.7 11.5-9.9 5.3 3.7-11.5Z" fill="#3b6f76" stroke="#315c63" stroke-width="1.1" stroke-linejoin="round"/>
+      <path d="m28.8 13.6-3.7 11.5-6.2-6.2Z" fill="#f5d397"/>
+    </symbol>
+    <symbol id="glyph-step-carry" viewBox="0 0 44 44">
+      <path d="M13.5 3.4h17l10.1 10.1v17L30.5 40.6h-17L3.4 30.5v-17Z" fill="#fae4cd" stroke="#89583d" stroke-width="1.8"/>
+      <use href="#glyph-piece-x" x="11" y="11" width="22" height="22" />
+      <path d="M9.3 27V19m-3.2 3.1 3.2-3.2 3.2 3.2M34.7 27V19m-3.2 3.1 3.2-3.2 3.2 3.2" fill="none" stroke="#89583d" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="glyph-step-place" viewBox="0 0 44 44">
+      <path d="M13.5 3.4h17l10.1 10.1v17L30.5 40.6h-17L3.4 30.5v-17Z" fill="#deecf4" stroke="#416987" stroke-width="1.8"/>
+      <rect x="10.55" y="10.55" width="22.9" height="22.9" rx="2.1" fill="#f6f7f0" stroke="#416987" stroke-width="1.6"/>
+      <path d="M18.15 18.15h7.7v7.7h-7.7Z" fill="#89bfd1"/>
+      <path d="M18.15 10.55v22.9m7.7-22.9v22.9M10.55 18.15h22.9m-22.9 7.7h22.9" fill="none" stroke="#416987" stroke-width="1.5"/>
+    </symbol>
+    <symbol id="glyph-medal-frame" viewBox="0 0 64 64">
+      <path d="M20 4h24l16 16v24L44 60H20L4 44V20Z" fill="none" stroke="#283c4b" stroke-width="3"/>
+      <circle cx="32" cy="32" r="21" fill="none" stroke="#f5f3df" stroke-width="1.5" opacity=".69"/>
+      <path d="m32 7 2.35 2.35-2.35 2.35-2.35-2.35zm0 45.3 2.35 2.35L32 57l-2.35-2.35Z" fill="#faf6dc"/>
+    </symbol>
+    <symbol id="glyph-medal-x" viewBox="0 0 64 64">
+      <path d="M20 4h24l16 16v24L44 60H20L4 44V20Z" fill="#9e603e"/>
+      <use href="#glyph-medal-frame" />
+      <circle cx="32" cy="32" r="16.5" fill="#f4d1a0"/>
+      <use href="#glyph-piece-x" x="19" y="19" width="26" height="26" />
+    </symbol>
+    <symbol id="glyph-medal-o" viewBox="0 0 64 64">
+      <path d="M20 4h24l16 16v24L44 60H20L4 44V20Z" fill="#274962"/>
+      <use href="#glyph-medal-frame" />
+      <path d="M32 13 51 32 32 51 13 32Z" fill="none" stroke="#9acee6" stroke-width="1.35"/>
+      <circle cx="32" cy="32" r="14.25" fill="#d7edf2"/>
+      <use href="#glyph-piece-o" x="20" y="20" width="24" height="24" />
+    </symbol>
+    <symbol id="glyph-medal-draw" viewBox="0 0 64 64">
+      <path d="M20 4h24l16 16v24L44 60H20L4 44V20Z" fill="#304d57"/>
+      <use href="#glyph-medal-frame" />
+      <circle cx="22.7" cy="32" r="9" fill="#f3d2a3"/>
+      <circle cx="41.3" cy="32" r="9" fill="#cde9ed"/>
+      <use href="#glyph-piece-x" x="14.8" y="24.1" width="15.8" height="15.8" />
+      <use href="#glyph-piece-o" x="33.4" y="24.1" width="15.8" height="15.8" />
+      <path d="m32 16.2 2.4 2.4-2.4 2.4-2.4-2.4Zm0 26.8 2.4 2.4-2.4 2.4-2.4-2.4Z" fill="#b5e1e5"/>
+    </symbol>
+  </svg>
+</body>
+</html>

@@ -1,0 +1,9 @@
+Victory spell explosion sample
+
+Source: explosionCrunch_000.ogg from Kenney's Sci-fi Sounds
+https://kenney.nl/assets/sci-fi-sounds
+
+License: Creative Commons Zero 1.0 (CC0)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+victory-blast.mp3 was filtered, faded, and transcoded for the spell mix.

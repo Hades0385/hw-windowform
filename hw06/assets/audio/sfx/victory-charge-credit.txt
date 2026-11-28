@@ -1,0 +1,11 @@
+Victory magic expansion recording mix
+
+Air passes: swish-7.wav and swish-9.wav from artisticdude's Swishes Sound Pack.
+https://lpc.opengameart.org/content/swishes-sound-pack
+License: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+Singing bowl: SingingBowl1.ogg by BambooBeast, from Wikimedia Commons.
+https://commons.wikimedia.org/wiki/File:SingingBowl1.ogg
+License: Public domain, dedicated by the author.
+
+The recordings were trimmed, filtered, layered, faded, and encoded as victory-charge.mp3.
