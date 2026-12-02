@@ -8,6 +8,7 @@
   var FLOWER_SRC = 'assets/audio/sfx/flower.mp3';
   var WINNING_BLAST_SRC = 'assets/audio/sfx/victory-blast.mp3';
   var WINNING_CHARGE_SRC = 'assets/audio/sfx/victory-charge.mp3';
+  var VICTORY_REFERENCE_SRC = 'assets/audio/sfx/victory-reference.mp3';
 
   var ctx = null;
   var masterGain = null;
@@ -16,6 +17,10 @@
   var winningSpellGain = null;
   var winningBlastAudio = null;
   var winningChargeAudio = null;
+  var victoryReferenceAudio = null;
+  var victoryReferencePrimed = false;
+  var victoryReferencePlaying = false;
+  var victoryReferenceAttempt = 0;
   var cutInGain = null;
   var drawGain = null;
   var muted = false;
@@ -296,6 +301,7 @@
     track.volume = BGM_VOLUME;
     track.muted = muted;
     tryPlayBgm(track);
+    primeVictoryReference();
     return track;
   }
 
@@ -382,6 +388,7 @@
     ensureFlowerAudio();
     if (!winningBlastAudio) winningBlastAudio = prepareWinningRecording(WINNING_BLAST_SRC, 0.85);
     if (!winningChargeAudio) winningChargeAudio = prepareWinningRecording(WINNING_CHARGE_SRC, 0.84);
+    ensureVictoryReference();
   }
 
   function setMuted(isNowMuted) {
@@ -402,6 +409,7 @@
     if (flowerAudio) flowerAudio.muted = muted;
     if (winningBlastAudio) winningBlastAudio.muted = muted;
     if (winningChargeAudio) winningChargeAudio.muted = muted;
+    if (victoryReferenceAudio) victoryReferenceAudio.muted = muted || !victoryReferencePlaying;
     return muted;
   }
 
@@ -809,6 +817,72 @@
     }
   }
 
+  function ensureVictoryReference() {
+    if (!victoryReferenceAudio) {
+      victoryReferenceAudio = prepareWinningRecording(VICTORY_REFERENCE_SRC, 1);
+    }
+    return victoryReferenceAudio;
+  }
+
+  function primeVictoryReference() {
+    var track = ensureVictoryReference();
+    if (!track || track.error || victoryReferencePrimed || victoryReferencePlaying) return;
+
+    // Use the start button's user gesture for browsers that authorize media per element.
+    var attempt = ++victoryReferenceAttempt;
+    track.muted = true;
+    function stopPriming() {
+      if (attempt !== victoryReferenceAttempt) return;
+      victoryReferencePrimed = true;
+      track.pause();
+    }
+    try {
+      var playback = track.play();
+      if (playback && typeof playback.then === 'function') {
+        playback.then(stopPriming, function () {});
+      } else {
+        stopPriming();
+      }
+    } catch (err) {
+      // The actual cast will request playback again.
+    }
+  }
+
+  function playVictoryReference() {
+    var track = ensureVictoryReference();
+    if (!track || track.error) return;
+
+    var attempt = ++victoryReferenceAttempt;
+    var startedAt = global.performance.now();
+    victoryReferencePlaying = true;
+    track.muted = muted;
+    try {
+      track.currentTime = 0;
+      var playback = track.play();
+      if (playback && typeof playback.then === 'function') {
+        playback.then(function () {
+          if (attempt !== victoryReferenceAttempt) return;
+          victoryReferencePrimed = true;
+          var elapsed = (global.performance.now() - startedAt) * 0.001;
+          if (elapsed >= track.duration) stopVictoryReference();
+          else if (elapsed - track.currentTime > 0.2) track.currentTime = elapsed;
+        }).catch(function () {
+          if (attempt === victoryReferenceAttempt) stopVictoryReference();
+        });
+      }
+    } catch (err) {
+      stopVictoryReference();
+    }
+  }
+
+  function stopVictoryReference() {
+    victoryReferenceAttempt++;
+    victoryReferencePlaying = false;
+    if (!victoryReferenceAudio) return;
+    victoryReferenceAudio.pause();
+    victoryReferenceAudio.muted = true;
+  }
+
   function playWinningSpell(cue) {
     if (cue === 'charge') {
       stopWinningSpell();
@@ -1020,6 +1094,8 @@
     stopFlowerSpell: stopFlowerSpell,
     playWinningSpell: playWinningSpell,
     stopWinningSpell: stopWinningSpell,
+    playVictoryReference: playVictoryReference,
+    stopVictoryReference: stopVictoryReference,
     playCutIn: playCutIn,
     stopCutIn: stopCutIn,
     playCast: playCast,

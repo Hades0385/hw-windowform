@@ -49,7 +49,9 @@
     activePiece: null,
     targetCellIndex: -1,
     onPlaced: null,
-    winningMove: null
+    winningMove: null,
+    pendingWinningPlacement: null,
+    castElapsed: 0
   };
 
   // Frieren's low-poly field model.
@@ -412,9 +414,33 @@
     return dist;
   }
 
+  function clamp01(v) {
+    return v < 0 ? 0 : v > 1 ? 1 : v;
+  }
+
   function smooth(u) {
-    var v = Math.max(0, Math.min(1, u));
+    var v = clamp01(u);
     return v * v * (3 - 2 * v);
+  }
+
+  function ramp(t, start, end) {
+    if (end <= start) return t >= end ? 1 : 0;
+    return smooth((t - start) / (end - start));
+  }
+
+  function blendEuler(euler, tx, ty, tz, rate) {
+    euler.x += (tx - euler.x) * rate;
+    euler.y += (ty - euler.y) * rate;
+    euler.z += (tz - euler.z) * rate;
+  }
+
+  function resetCastingVisuals() {
+    if (!charState.staffCrystal) return;
+    charState.staffCrystal.scale.setScalar(1);
+    if (charState.staffCrystal.material && charState.staffCrystal.material.emissive) {
+      charState.staffCrystal.material.emissive.setHex(0xc33654);
+      charState.staffCrystal.material.emissiveIntensity = 0.48;
+    }
   }
 
   function floatTarget(time) {
@@ -515,6 +541,9 @@
     charState.targetCellIndex = -1;
     charState.onPlaced = null;
     charState.winningMove = null;
+    charState.pendingWinningPlacement = null;
+    charState.castElapsed = 0;
+    resetCastingVisuals();
     if (charState.pieceCircle) {
       charState.pieceCircle.visible = false;
       charState.cellCircle.visible = false;
@@ -538,8 +567,9 @@
       charState.torso.rotation.set(0, 0, 0);
       charState.headGroup.rotation.set(0, 0, 0);
       charState.leftArmPivot.rotation.set(0, 0, 0);
-      charState.leftElbow.rotation.x = 0;
+      charState.leftElbow.rotation.set(0, 0, 0);
       charState.rightArmPivot.rotation.set(0, 0, 0);
+      charState.staff.rotation.set(0, 0, 0);
       charState.leftLegPivot.rotation.set(0, 0, 0);
       charState.rightLegPivot.rotation.set(0, 0, 0);
       for (var side = 0; side < charState.ponytails.length; side++) {
@@ -586,7 +616,7 @@
   function beginWinningPlacement() {
     var winningMove = charState.winningMove;
     charState.winningMove = null;
-    winningMove.onCast();
+    charState.castElapsed = 0;
 
     var castParams = {
       caster: charState.root.getWorldPosition(new THREE.Vector3()),
@@ -596,21 +626,45 @@
       onImpact: winningMove.onImpact,
       onLand: function () { finishPlacement('winning_cast'); },
       onDone: function () {
+        charState.pendingWinningPlacement = null;
         charState.aiState = 'idle';
+        if (charState.mood === 'casting') charState.mood = 'idle';
+        charState.castElapsed = 0;
+        resetCastingVisuals();
         winningMove.onDone();
       }
     };
+    charState.pendingWinningPlacement = castParams;
+    winningMove.onCast();
 
     if (HW06.CutIn && typeof HW06.CutIn.play === 'function') {
       if (HW06.Audio && HW06.Audio.setBgmPaused) HW06.Audio.setBgmPaused(true);
-      HW06.CutIn.play({
+      var cutInStarted = HW06.CutIn.play({
         onDone: function () {
           HW06.Magic.playWinningMove(castParams);
         }
       });
-    } else {
-      HW06.Magic.playWinningMove(castParams);
+      if (cutInStarted) return;
     }
+    HW06.Magic.playWinningMove(castParams);
+  }
+
+  function skipWinningPlacement() {
+    var cast = charState.pendingWinningPlacement;
+    if (!cast) return false;
+    if (HW06.Magic.skipWinningMove()) return true;
+
+    // The title cut-in has started, but the 3D spell and its soundtrack have not.
+    if (HW06.CutIn) HW06.CutIn.cancel();
+    if (cast.piece.material && cast.piece.material.emissive) {
+      cast.piece.material.emissive.setHex(0x000000);
+      cast.piece.material.emissiveIntensity = 0;
+    }
+    cast.onLand();
+    cast.onImpact(cast.target);
+    if (HW06.Audio && HW06.Audio.setBgmPaused) HW06.Audio.setBgmPaused(false);
+    cast.onDone();
+    return true;
   }
 
   function getStatus() {
@@ -627,6 +681,214 @@
       isCarrying: isCarrying,
       speedRatio: speedRatio
     };
+  }
+
+  /**
+   * Computes phase-matched 3D body, arm, head, leg, and staff pose during winning_cast.
+   */
+  function updateWinningCastPose(time, stepDt, winState) {
+    charState.castElapsed += stepDt;
+    var shot = winState && typeof winState.shot === 'number'
+      ? winState.shot
+      : (winState && typeof winState.t === 'number' ? winState.t + 0.65 : 0.65 + charState.castElapsed);
+    var flash = winState && typeof winState.flash === 'number' ? clamp01(winState.flash) : 0;
+    var fallbackWind =
+      0.14 * ramp(shot, 1.0, 3.8) +
+      0.72 * ramp(shot, 4.02, 4.35) * (1 - ramp(shot, 20.8, 21.35)) +
+      0.38 * ramp(shot, 21.0, 22.9) * (1 - ramp(shot, 23.0, 23.3)) +
+      0.95 * ramp(shot, 22.95, 23.10) * (1 - ramp(shot, 23.75, 24.85));
+    var wind = winState && typeof winState.wind === 'number'
+      ? Math.max(0, Math.min(1.5, winState.wind))
+      : clamp01(fallbackWind);
+
+    // Smooth regime weights aligned to Magic phases (1, 2, 3-7, 8-9)
+    var wP2 = ramp(shot, 4.04, 4.22) * (1 - ramp(shot, 6.38, 6.62));
+    var wStorm = ramp(shot, 6.38, 6.62) * (1 - ramp(shot, 20.88, 21.30));
+    var wCalm = ramp(shot, 20.88, 21.30);
+    var wP1 = Math.max(0, 1 - wP2 - wStorm - wCalm);
+    var wSum = wP1 + wP2 + wStorm + wCalm || 1;
+    wP1 /= wSum;
+    wP2 /= wSum;
+    wStorm /= wSum;
+    wCalm /= wSum;
+
+    var palmLift = ramp(shot, 0.72, 1.32);
+    var palmQuiver = Math.sin(time * 18) * (0.012 + 0.03 * flash);
+    var slash = ramp(shot, 4.04, 4.22) * (1 - ramp(shot, 4.22, 4.82));
+    var vortexUp = ramp(shot, 19.38, 20.12);
+    var gazeUp = ramp(shot, 20.98, 21.42) * (1 - ramp(shot, 22.95, 23.25));
+    var aftermath = ramp(shot, 23.80, 24.95);
+    var tremor = Math.sin(time * 21) * 0.012 * wind;
+
+    var bodyY =
+      wP1 * (Math.sin(time * 2.4) * 0.015) +
+      wP2 * (-0.015 + tremor) +
+      wStorm * (-0.018 + tremor) +
+      wCalm * (Math.sin(time * 2.2) * 0.01 * aftermath);
+
+    var bx = wP2 * -0.06 + wStorm * (0.05 * (1 - vortexUp));
+    var bz = wP2 * -0.04 + wStorm * (Math.sin(time * 13) * 0.018 * wind);
+
+    var tx =
+      wP1 * (0.03 * palmLift) +
+      wP2 * (-0.20 - 0.06 * slash) +
+      wStorm * (0.14 - 0.24 * vortexUp + flash * 0.06) +
+      wCalm * (-0.03 * (1 - aftermath));
+    var ty =
+      wP1 * (0.16 * palmLift) +
+      wP2 * -0.20 +
+      wStorm * -0.14 +
+      wCalm * (0.04 * (1 - aftermath));
+    var tz = wP2 * 0.05;
+
+    var hx =
+      wP1 * (-0.05 - 0.03 * palmLift) +
+      wP2 * 0.11 +
+      wStorm * (0.08 - 0.20 * vortexUp) +
+      wCalm * (-0.14 * gazeUp + 0.02 * aftermath);
+    var hy =
+      wP1 * (-0.12 * palmLift) +
+      wP2 * 0.14 +
+      wStorm * 0.10;
+    var hz = wP2 * -0.05 + wStorm * (Math.sin(time * 17) * 0.022 * wind);
+
+    var lax =
+      wP1 * (-0.55 - 0.95 * palmLift - palmQuiver) +
+      wP2 * (-0.68 - 0.32 * slash) +
+      wStorm * (-0.52 - 0.42 * vortexUp) +
+      wCalm * 0.05;
+    var lay = wP1 * (0.14 * palmLift) + wP2 * -0.22;
+    var laz =
+      wP1 * (-0.22 + 0.42 * palmLift) +
+      wP2 * -0.78 +
+      wStorm * (-0.48 - 0.12 * wind) +
+      wCalm * -0.18;
+    var lex =
+      wP1 * (-0.20 - 0.56 * palmLift - flash * 0.12) +
+      wP2 * -0.42 +
+      wStorm * (-0.38 - 0.24 * vortexUp) +
+      wCalm * -0.14;
+
+    var rax =
+      wP1 * -0.26 +
+      wP2 * (-0.82 - 0.24 * slash) +
+      wStorm * (-1.38 - 0.22 * vortexUp + Math.sin(time * 16) * 0.03 * wind) +
+      wCalm * -0.16;
+    var raz = wP1 * 0.22 + wP2 * 0.30 + wStorm * 0.20 + wCalm * 0.36;
+    var staffTilt =
+      wP1 * 0.14 +
+      wP2 * (0.54 + 0.18 * slash) +
+      wStorm * (0.66 - 0.18 * vortexUp + flash * 0.12) +
+      wCalm * 0.08;
+    var staffRoll = wCalm * -0.08;
+
+    var llx = wP1 * -0.06 + wP2 * -0.22 + wStorm * -0.23 + wCalm * -0.04;
+    var llz = wP1 * -0.04 + wP2 * -0.09 + wStorm * -0.09 + wCalm * -0.05;
+    var rlx = wP1 * 0.06 + wP2 * 0.24 + wStorm * 0.25 + wCalm * 0.04;
+    var rlz = wP1 * 0.04 + wP2 * 0.09 + wStorm * 0.09 + wCalm * 0.05;
+
+    var rate = Math.min(1, stepDt * 14);
+    charState.bodyPivot.position.y += (bodyY - charState.bodyPivot.position.y) * rate;
+    blendEuler(charState.bodyPivot.rotation, bx, 0, bz, rate);
+    blendEuler(charState.torso.rotation, tx, ty, tz, rate);
+    blendEuler(charState.headGroup.rotation, hx, hy, hz, rate);
+    blendEuler(charState.leftArmPivot.rotation, lax, lay, laz, rate);
+    blendEuler(charState.leftElbow.rotation, lex, 0, 0, rate);
+    blendEuler(charState.rightArmPivot.rotation, rax, 0, raz, rate);
+    blendEuler(charState.leftLegPivot.rotation, llx, 0, llz, rate);
+    blendEuler(charState.rightLegPivot.rotation, rlx, 0, rlz, rate);
+
+    var emissiveHex = 0xe63858;
+    var emissiveIntensity = 0.72 + 0.35 * Math.sin(time * 9) + 0.75 * flash;
+    if (shot >= 23.50) {
+      emissiveHex = shot < 23.95 ? 0x7ce8ff : 0xc33654;
+      emissiveIntensity = 1.45 - 0.90 * aftermath;
+    } else if (shot >= 21.00) {
+      emissiveHex = 0xd658ff;
+      emissiveIntensity = 0.95 + 1.15 * flash;
+    } else if (shot >= 4.04) {
+      emissiveHex = flash > 0.35 ? 0xff9b4a : 0xee3d4a;
+      emissiveIntensity = 0.88 + 0.85 * wind + 1.1 * flash;
+    }
+
+    return {
+      shot: shot,
+      wind: wind,
+      flash: flash,
+      staffTilt: staffTilt,
+      staffRoll: staffRoll,
+      crystalScale: 1.18 + 0.28 * wind + 0.42 * flash + 0.14 * Math.abs(Math.sin(time * 16)) * (0.25 + 0.75 * wind),
+      emissiveHex: emissiveHex,
+      emissiveIntensity: emissiveIntensity
+    };
+  }
+
+  /**
+   * Drives ponytail and earring secondary motion: calm sinusoidal sway normally,
+   * turbulent backdraft/updraft whip during winning_cast.
+   */
+  function updateSecondaryMotion(time, stepDt, swaySpeed, castFx) {
+    var settle;
+    for (var side = 0; side < charState.ponytails.length; side++) {
+      var tail = charState.ponytails[side];
+      var earring = charState.earrings[side];
+      var pitch, roll, yaw = 0;
+
+      if (castFx) {
+        var sideSign = side === 0 ? -1 : 1;
+        var shot = castFx.shot;
+        var wind = castFx.wind;
+        var flash = castFx.flash;
+        var turbA =
+          Math.sin(time * 13.7 + side * 2.1) * 0.50 +
+          Math.sin(time * 23.3 + side * 4.3) * 0.32 +
+          Math.cos(time * 37.1 + side * 1.1) * 0.18;
+        var turbB =
+          Math.cos(time * 16.4 + side * 2.7) * 0.52 +
+          Math.sin(time * 29.1 + side * 0.8) * 0.33 +
+          Math.sin(time * 41.3 + side * 3.2) * 0.15;
+
+        if (shot < 4.08) {
+          var pressure = 0.10 + 0.36 * wind + 0.16 * flash;
+          pitch = pressure + turbA * (0.04 + 0.18 * wind);
+          roll = sideSign * (0.08 + 0.18 * wind) + turbB * (0.05 + 0.16 * wind);
+          yaw = turbA * 0.08 * wind;
+        } else if (shot < 21.02) {
+          var vortexLift = ramp(shot, 19.38, 20.15) * 0.42;
+          var gustBias = Math.sin(time * 2.7 + side * 0.9) * 0.32 * wind;
+          pitch = 0.48 + 0.52 * wind + turbA * (0.14 + 0.30 * wind);
+          roll = sideSign * (0.28 + 0.58 * wind + vortexLift) + gustBias + turbB * (0.16 + 0.34 * wind);
+          yaw = sideSign * 0.14 * wind + turbA * 0.18 * wind;
+        } else {
+          var detonation = ramp(shot, 22.94, 23.12);
+          var linger = detonation * (1 - 0.12 * ramp(shot, 24.30, 25.025));
+          var preTension = (1 - detonation) * (0.08 + 0.18 * wind);
+          if (side === 0) {
+            roll = -0.06 - 2.18 * linger + turbB * (0.05 + 0.20 * wind);
+          } else {
+            // Sweep outward past +PI so the right tail arcs over and stays swept right with the left tail
+            roll = 0.06 + 3.68 * linger + turbB * (0.05 + 0.22 * wind);
+          }
+          var yDir = -Math.cos(roll);
+          pitch = preTension * (1 - linger) - yDir * (0.28 + 0.24 * linger) + turbA * (0.04 + 0.14 * wind);
+          yaw = -0.22 * linger + turbB * 0.16 * (linger + wind * 0.35);
+        }
+        settle = Math.min(1, stepDt * (shot >= 22.90 && shot < 23.40 ? 18 : shot >= 23.40 ? 9.5 : 12 + 14 * wind));
+      } else {
+        var phase = time * 3.1 + side * 1.4;
+        var stride = charState.walkCycle - side * 1.85;
+        pitch = Math.cos(phase) * 0.032 + swaySpeed * (0.12 + Math.cos(stride * 2) * 0.04);
+        roll = Math.sin(phase) * 0.046 + swaySpeed * Math.sin(stride) * 0.11;
+        settle = Math.min(1, stepDt * 10);
+      }
+
+      tail.rotation.x += (pitch - tail.rotation.x) * settle;
+      tail.rotation.y += (yaw - tail.rotation.y) * settle;
+      tail.rotation.z += (roll - tail.rotation.z) * settle;
+      earring.rotation.x = castFx ? Math.max(-1.1, Math.min(1.35, pitch * 0.68 + roll * 0.15)) : pitch * 0.68;
+      earring.rotation.y = yaw * 0.5;
+      earring.rotation.z = roll * 0.88;
+    }
   }
 
   function update(time, dt) {
@@ -681,6 +943,7 @@
       } else if (charState.winningMove) {
         charState.aiState = 'winning_cast';
         charState.mood = 'casting';
+        charState.castElapsed = 0;
       } else {
         charState.aiState = 'slamming';
         charState.stateTimer = PLACE_DURATION;
@@ -718,109 +981,121 @@
     var bounce = Math.abs(Math.cos(charState.walkCycle));
     var staffTilt = 0.1; // 法杖相對身體的前傾角
     var swaySpeed = 0;
-    charState.leftElbow.rotation.x = 0;
+    var castFx = null;
 
-    if (charState.aiState === 'to_piece' || charState.aiState === 'returning') {
-      swaySpeed = 1;
-      charState.bodyPivot.position.y = bounce * 0.08;
-      charState.bodyPivot.rotation.set(0.08, 0, swing * 0.04);
-      charState.torso.rotation.set(0, swing * 0.08, 0);
-      charState.headGroup.rotation.set(-0.04, 0, 0);
-      charState.leftLegPivot.rotation.x = swing * 0.6;
-      charState.rightLegPivot.rotation.x = -swing * 0.6;
-      charState.leftArmPivot.rotation.set(-swing * 0.55, 0, -0.18);
-      charState.rightArmPivot.rotation.set(-0.35 + swing * 0.14, 0, 0.26);
-      staffTilt = 0.28;
-    } else if (isCasting()) {
-      // 單手舉杖指向飄浮的棋子，步伐輕盈
-      var walking = charState.aiState === 'carrying';
-      swaySpeed = walking ? CARRY_SPEED / NORMAL_SPEED : 0;
-      charState.bodyPivot.position.y = walking ? bounce * 0.05 : Math.sin(time * 4) * 0.03;
-      charState.bodyPivot.rotation.set(0, 0, walking ? swing * 0.03 : 0);
-      charState.torso.rotation.set(-0.05, -0.12, 0);
-      charState.headGroup.rotation.set(-0.14, 0.08, 0);
-      charState.leftLegPivot.rotation.x = walking ? swing * 0.45 : 0;
-      charState.rightLegPivot.rotation.x = walking ? -swing * 0.45 : 0;
-      charState.leftArmPivot.rotation.set(-0.45, 0, -0.5);
-      charState.rightArmPivot.rotation.set(-1.75 + Math.sin(time * 5) * 0.08, 0, 0.18);
-      staffTilt = charState.aiState === 'slamming' ? 0.95 : 0.6;
-    } else if (charState.aiState === 'thinking') {
-      charState.bodyPivot.position.y = Math.sin(time * 3) * 0.02;
-      charState.bodyPivot.rotation.set(0, 0, 0);
-      charState.torso.rotation.set(0, 0, 0);
-      charState.headGroup.rotation.set(0.14, Math.sin(time * 2.8) * 0.08 - 0.07, 0.17);
-      charState.leftLegPivot.rotation.x = 0;
-      charState.rightLegPivot.rotation.x = 0;
-      charState.leftArmPivot.rotation.set(-1.56, 0, 0.72);
-      charState.leftElbow.rotation.x = -1.03;
-      charState.rightArmPivot.rotation.set(-0.3, 0, 0.28);
+    if (charState.aiState === 'winning_cast') {
+      var winState = HW06.Magic && typeof HW06.Magic.getWinningState === 'function'
+        ? HW06.Magic.getWinningState()
+        : null;
+      castFx = updateWinningCastPose(time, stepDt, winState);
+      staffTilt = castFx.staffTilt;
     } else {
-      // Idle & Mood reactions
-      charState.leftLegPivot.rotation.x = 0;
-      charState.rightLegPivot.rotation.x = 0;
-      if (charState.mood === 'casting') {
-        charState.bodyPivot.position.y = Math.sin(time * 3) * 0.025;
+      charState.leftElbow.rotation.set(0, 0, 0);
+      charState.leftLegPivot.rotation.z = 0;
+      charState.rightLegPivot.rotation.z = 0;
+
+      if (charState.aiState === 'to_piece' || charState.aiState === 'returning') {
+        swaySpeed = 1;
+        charState.bodyPivot.position.y = bounce * 0.08;
+        charState.bodyPivot.rotation.set(0.08, 0, swing * 0.04);
+        charState.torso.rotation.set(0, swing * 0.08, 0);
+        charState.headGroup.rotation.set(-0.04, 0, 0);
+        charState.leftLegPivot.rotation.x = swing * 0.6;
+        charState.rightLegPivot.rotation.x = -swing * 0.6;
+        charState.leftArmPivot.rotation.set(-swing * 0.55, 0, -0.18);
+        charState.rightArmPivot.rotation.set(-0.35 + swing * 0.14, 0, 0.26);
+        staffTilt = 0.28;
+      } else if (isCasting()) {
+        // 單手舉杖指向飄浮的棋子，步伐輕盈
+        var walking = charState.aiState === 'carrying';
+        swaySpeed = walking ? CARRY_SPEED / NORMAL_SPEED : 0;
+        charState.bodyPivot.position.y = walking ? bounce * 0.05 : Math.sin(time * 4) * 0.03;
+        charState.bodyPivot.rotation.set(0, 0, walking ? swing * 0.03 : 0);
+        charState.torso.rotation.set(-0.05, -0.12, 0);
+        charState.headGroup.rotation.set(-0.14, 0.08, 0);
+        charState.leftLegPivot.rotation.x = walking ? swing * 0.45 : 0;
+        charState.rightLegPivot.rotation.x = walking ? -swing * 0.45 : 0;
+        charState.leftArmPivot.rotation.set(-0.45, 0, -0.5);
+        charState.rightArmPivot.rotation.set(-1.75 + Math.sin(time * 5) * 0.08, 0, 0.18);
+        staffTilt = charState.aiState === 'slamming' ? 0.95 : 0.6;
+      } else if (charState.aiState === 'thinking') {
+        charState.bodyPivot.position.y = Math.sin(time * 3) * 0.02;
         charState.bodyPivot.rotation.set(0, 0, 0);
-        charState.torso.rotation.set(-0.1, 0, 0);
-        charState.headGroup.rotation.set(-0.08, 0, 0);
-        charState.leftArmPivot.rotation.set(-1.14, 0, -0.65);
-        charState.rightArmPivot.rotation.set(-1.91 + Math.sin(time * 5) * 0.04, 0, 0.14);
-        staffTilt = 0.78;
-      } else if (charState.mood === 'happy') {
-        var hop = Math.abs(Math.sin(time * 6.5));
-        charState.bodyPivot.position.y = hop * 0.26;
-        charState.bodyPivot.rotation.set(0, 0, Math.sin(time * 6.5) * 0.08);
         charState.torso.rotation.set(0, 0, 0);
-        charState.headGroup.rotation.set(-0.1, 0, Math.sin(time * 6.5) * 0.1);
-        charState.leftArmPivot.rotation.set(-2.5 + Math.sin(time * 12) * 0.25, 0, -0.35);
-        charState.rightArmPivot.rotation.set(-2.5 - Math.sin(time * 12) * 0.25, 0, 0.35);
-      } else if (charState.mood === 'sad') {
-        charState.bodyPivot.position.y = -0.1;
-        charState.bodyPivot.rotation.set(0.12, 0, 0);
-        charState.torso.rotation.set(0.22, 0, 0);
-        charState.headGroup.rotation.set(0.28, Math.sin(time * 2) * 0.12, 0);
-        charState.leftArmPivot.rotation.set(0.2, 0, -0.1);
-        charState.rightArmPivot.rotation.set(0.2, 0, 0.1);
-      } else if (charState.mood === 'draw') {
-        charState.bodyPivot.position.y = Math.sin(time * 2.6) * 0.03;
-        charState.bodyPivot.rotation.set(0, 0, 0);
-        charState.torso.rotation.set(0, 0, 0);
-        charState.headGroup.rotation.set(0, 0, Math.sin(time * 2.2) * 0.12);
-        charState.leftArmPivot.rotation.set(-0.85, 0, -0.55);
-        charState.rightArmPivot.rotation.set(-0.85, 0, 0.55);
+        charState.headGroup.rotation.set(0.14, Math.sin(time * 2.8) * 0.08 - 0.07, 0.17);
+        charState.leftLegPivot.rotation.x = 0;
+        charState.rightLegPivot.rotation.x = 0;
+        charState.leftArmPivot.rotation.set(-1.56, 0, 0.72);
+        charState.leftElbow.rotation.x = -1.03;
+        charState.rightArmPivot.rotation.set(-0.3, 0, 0.28);
       } else {
-        // Cheerful idle breath & sway
-        charState.bodyPivot.position.y = Math.sin(time * 2.4) * 0.025;
-        charState.bodyPivot.rotation.set(0, 0, 0);
-        charState.torso.rotation.set(0, Math.sin(time * 1.1) * 0.06, 0);
-        charState.headGroup.rotation.set(Math.sin(time * 1.6) * 0.04, Math.sin(time * 0.9) * 0.12, 0);
-        charState.leftArmPivot.rotation.set(Math.sin(time * 2.4) * 0.06, 0, -0.14);
-        charState.rightArmPivot.rotation.set(-Math.sin(time * 2.4) * 0.06, 0, 0.14);
+        // Idle & Mood reactions
+        charState.leftLegPivot.rotation.x = 0;
+        charState.rightLegPivot.rotation.x = 0;
+        if (charState.mood === 'casting') {
+          charState.bodyPivot.position.y = Math.sin(time * 3) * 0.025;
+          charState.bodyPivot.rotation.set(0, 0, 0);
+          charState.torso.rotation.set(-0.1, 0, 0);
+          charState.headGroup.rotation.set(-0.08, 0, 0);
+          charState.leftArmPivot.rotation.set(-1.14, 0, -0.65);
+          charState.rightArmPivot.rotation.set(-1.91 + Math.sin(time * 5) * 0.04, 0, 0.14);
+          staffTilt = 0.78;
+        } else if (charState.mood === 'happy') {
+          var hop = Math.abs(Math.sin(time * 6.5));
+          charState.bodyPivot.position.y = hop * 0.26;
+          charState.bodyPivot.rotation.set(0, 0, Math.sin(time * 6.5) * 0.08);
+          charState.torso.rotation.set(0, 0, 0);
+          charState.headGroup.rotation.set(-0.1, 0, Math.sin(time * 6.5) * 0.1);
+          charState.leftArmPivot.rotation.set(-2.5 + Math.sin(time * 12) * 0.25, 0, -0.35);
+          charState.rightArmPivot.rotation.set(-2.5 - Math.sin(time * 12) * 0.25, 0, 0.35);
+        } else if (charState.mood === 'sad') {
+          charState.bodyPivot.position.y = -0.1;
+          charState.bodyPivot.rotation.set(0.12, 0, 0);
+          charState.torso.rotation.set(0.22, 0, 0);
+          charState.headGroup.rotation.set(0.28, Math.sin(time * 2) * 0.12, 0);
+          charState.leftArmPivot.rotation.set(0.2, 0, -0.1);
+          charState.rightArmPivot.rotation.set(0.2, 0, 0.1);
+        } else if (charState.mood === 'draw') {
+          charState.bodyPivot.position.y = Math.sin(time * 2.6) * 0.03;
+          charState.bodyPivot.rotation.set(0, 0, 0);
+          charState.torso.rotation.set(0, 0, 0);
+          charState.headGroup.rotation.set(0, 0, Math.sin(time * 2.2) * 0.12);
+          charState.leftArmPivot.rotation.set(-0.85, 0, -0.55);
+          charState.rightArmPivot.rotation.set(-0.85, 0, 0.55);
+        } else {
+          // Cheerful idle breath & sway
+          charState.bodyPivot.position.y = Math.sin(time * 2.4) * 0.025;
+          charState.bodyPivot.rotation.set(0, 0, 0);
+          charState.torso.rotation.set(0, Math.sin(time * 1.1) * 0.06, 0);
+          charState.headGroup.rotation.set(Math.sin(time * 1.6) * 0.04, Math.sin(time * 0.9) * 0.12, 0);
+          charState.leftArmPivot.rotation.set(Math.sin(time * 2.4) * 0.06, 0, -0.14);
+          charState.rightArmPivot.rotation.set(-Math.sin(time * 2.4) * 0.06, 0, 0.14);
+        }
       }
     }
 
     // 抵銷手臂旋轉，讓法杖維持指定的角度
     var armRot = charState.rightArmPivot.rotation;
-    charState.staff.rotation.set(staffTilt - armRot.x, 0, -armRot.z * 0.6);
-    charState.staffCrystal.rotation.y = time * 2.4;
-    charState.staffCrystal.scale.setScalar(
-      isCasting() || charState.mood === 'casting' ? 1.35 + Math.sin(time * 12) * 0.25 : 1
-    );
-
-    // 帽尖水晶吊飾晃動
-    var settle = Math.min(1, stepDt * 10);
-    for (var side = 0; side < charState.ponytails.length; side++) {
-      var tail = charState.ponytails[side];
-      var earring = charState.earrings[side];
-      var phase = time * 3.1 + side * 1.4;
-      var stride = charState.walkCycle - side * 1.85;
-      var pitch = Math.cos(phase) * 0.032 + swaySpeed * (0.12 + Math.cos(stride * 2) * 0.04);
-      var roll = Math.sin(phase) * 0.046 + swaySpeed * Math.sin(stride) * 0.11;
-      tail.rotation.x += (pitch - tail.rotation.x) * settle;
-      tail.rotation.z += (roll - tail.rotation.z) * settle;
-      earring.rotation.x = pitch * 0.68;
-      earring.rotation.z = roll * 0.88;
+    var staffRoll = castFx ? castFx.staffRoll : 0;
+    charState.staff.rotation.set(staffTilt - armRot.x, 0, -armRot.z * 0.6 + staffRoll);
+    charState.staffCrystal.rotation.y = time * (castFx ? 4.2 + castFx.wind * 3.0 : 2.4);
+    if (castFx) {
+      charState.staffCrystal.scale.setScalar(castFx.crystalScale);
+      if (charState.staffCrystal.material && charState.staffCrystal.material.emissive) {
+        charState.staffCrystal.material.emissive.setHex(castFx.emissiveHex);
+        charState.staffCrystal.material.emissiveIntensity = castFx.emissiveIntensity;
+      }
+    } else if (isCasting() || charState.mood === 'casting') {
+      charState.staffCrystal.scale.setScalar(1.35 + Math.sin(time * 12) * 0.25);
+      if (charState.staffCrystal.material && charState.staffCrystal.material.emissive) {
+        charState.staffCrystal.material.emissive.setHex(0xc33654);
+        charState.staffCrystal.material.emissiveIntensity = 0.65;
+      }
+    } else {
+      resetCastingVisuals();
     }
+
+    updateSecondaryMotion(time, stepDt, swaySpeed, castFx);
 
     updateFace(time, stepDt);
     updateLevitation(time, stepDt);
@@ -831,6 +1106,7 @@
     init: init,
     reset: reset,
     startTurn: startTurn,
+    skipWinningPlacement: skipWinningPlacement,
     setMood: setMood,
     setVisible: setVisible,
     getStatus: getStatus,

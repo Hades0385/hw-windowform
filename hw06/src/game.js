@@ -7,6 +7,8 @@
   var scene = null;
   var camera = null;
   var canvas = null;
+  var skipVictoryButton = null;
+  var skipSpaceHeld = false;
   var worldData = null;
   var cutInBackdrop = null;
   var cutInBackdropDirty = true;
@@ -174,6 +176,7 @@
   function resetMatch(keepOverlay) {
     clearResultTimer();
     matchId += 1;
+    skipVictoryButton.hidden = true;
     var canceledCutIn = isCutInActive();
     if (HW06.CutIn) HW06.CutIn.cancel();
     hideCutInBackdrop();
@@ -388,6 +391,7 @@
       onCast: function () {
         phase = 'ai_cast';
         HW06.Player.setEnabled(false);
+        skipVictoryButton.hidden = false;
         pushHUD(true);
       },
       onImpact: function (position) {
@@ -397,6 +401,7 @@
       },
       onDone: function () {
         if (capturedMatchId !== matchId) return;
+        skipVictoryButton.hidden = true;
         handleMatchEnd(spellResult, true);
       }
     } : null);
@@ -590,6 +595,30 @@
     camera.lookAt(0, boardHeight, 0);
   }
 
+  function skipVictory() {
+    if (phase === 'ai_cast') HW06.Character.skipWinningPlacement();
+  }
+
+  function onVictorySkipKeyDown(e) {
+    if (e.code !== 'Space') return;
+    if (!e.repeat) skipSpaceHeld = false;
+    if (!skipSpaceHeld && (phase !== 'ai_cast' || e.ctrlKey || e.metaKey || e.altKey)) return;
+
+    // Stop this press and its repeats before the player can consume them as jump input.
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat) {
+      skipSpaceHeld = true;
+      skipVictory();
+    }
+  }
+
+  function onVictorySkipKeyUp(e) {
+    if (e.code !== 'Space' || !skipSpaceHeld) return;
+    skipSpaceHeld = false;
+    e.preventDefault();
+  }
+
   function onGlobalKeyDown(e) {
     if (phase === 'starting' || e.repeat) return;
     if (phase === 'menu' && document.getElementById('game-shell').hasAttribute('inert')) return;
@@ -765,6 +794,7 @@
   async function initializeGame() {
     canvas = document.getElementById('game-canvas');
     if (!canvas) throw new Error('Game canvas is missing');
+    skipVictoryButton = document.getElementById('btn-skip-victory');
 
     var artworkReady = prepareMenuPortraits();
     HW06.Loading.setProgress(20, '建立森林場地…');
@@ -858,7 +888,10 @@
     if (HW06.Audio) HW06.Audio.preload();
 
     window.addEventListener('resize', onWindowResize);
+    window.addEventListener('keydown', onVictorySkipKeyDown, true);
+    window.addEventListener('keyup', onVictorySkipKeyUp, true);
     window.addEventListener('keydown', onGlobalKeyDown);
+    skipVictoryButton.addEventListener('click', skipVictory);
     document.addEventListener('visibilitychange', onVisibilityChange);
     canvas.addEventListener('webglcontextrestored', invalidateCutInBackdrop);
 
